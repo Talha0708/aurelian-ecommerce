@@ -6,23 +6,30 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/commerce.test.mjs",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test:responsive": "node tests/responsive.mjs"
   },
   "dependencies": {
-    "@contentful/rich-text-react-renderer": "^16.2.2",
-    "@contentful/rich-text-types": "^17.2.7",
-    "contentful": "^11.12.7",
-    "next": "16.2.12",
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/noto-sans-bengali": "^5.3.1",
+    "contentful": "^11.12.10",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.12",
+    "eslint-config-next": "^16.5.1",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

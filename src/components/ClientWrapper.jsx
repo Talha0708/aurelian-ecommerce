@@ -1,34 +1,174 @@
-// src/components/ClientWrapper.jsx
 "use client";
+import FardinSupport from "./FardinSupport";
+import { track } from "../lib/events";
+import { usePathname } from "next/navigation";
 
-import { useState } from "react";
-import { CartProvider } from "../context/CartContext";
-import Navbar from "./Navbar";
-import CartDrawer from "./CartDrawer";
-import WhatsAppWidget from "./WhatsAppWidget";
-
+import Link from "next/link";
+import { useRef, useEffect } from "react";
+import Image from "next/image";
+import { CartProvider, useCart } from "../context/CartContext";
+import { money, collections, sizeLabel } from "../lib/catalog.mjs";
+function Header() {
+  const path = usePathname();
+  useEffect(() => {
+    track("PageView", []);
+  }, [path]);
+  const search = useRef(null),
+    menu = useRef(null),
+    bag = useRef(null),
+    { lines, open, setOpen, change } = useCart();
+  useEffect(() => {
+    if (open && !bag.current.open) bag.current.showModal();
+    else if (!open && bag.current.open) bag.current.close();
+  }, [open]);
+  return (
+    <>
+      <header className="mast">
+        <button
+          onClick={() => menu.current.showModal()}
+          aria-label="Open collections menu"
+        >
+          ☰ <span>কালেকশন</span>
+        </button>
+        <Link className="wordmark" href="/">
+          AURELIAN
+        </Link>
+        <nav>
+          <button
+            onClick={() => search.current.showModal()}
+            aria-label="পণ্য খুঁজুন"
+          >
+            খুঁজুন
+          </button>
+          <button onClick={() => setOpen(true)}>
+            ব্যাগ ({lines.reduce((n, i) => n + i.quantity, 0)})
+          </button>
+        </nav>
+      </header>
+      <nav className="department-nav" aria-label="Departments">
+        {Object.entries(collections).map(([id, label]) => (
+          <Link key={id} href={"/collections/" + id}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <dialog className="search-sheet" ref={search}>
+        <button
+          className="close"
+          aria-label="Close search"
+          onClick={() => search.current.close()}
+        >
+          ×
+        </button>
+        <h2>কোন পোশাকটি খুঁজছেন?</h2>
+        <form action="/collections/all">
+          <label>
+            পণ্যের নাম
+            <input
+              type="search"
+              name="q"
+              placeholder="যেমন Burgundy বা পাঞ্জাবি"
+              required
+            />
+          </label>
+          <button className="button">খুঁজুন</button>
+        </form>
+        <p>কালেকশন দেখুন</p>
+        {Object.entries(collections).map(([id, label]) => (
+          <Link
+            key={id}
+            onClick={() => search.current.close()}
+            href={"/collections/" + id}
+          >
+            {label} ↗
+          </Link>
+        ))}
+      </dialog>
+      <dialog className="drawer" ref={menu}>
+        <button
+          className="close"
+          aria-label="Close navigation"
+          onClick={() => menu.current.close()}
+        >
+          ×
+        </button>
+        <h2>কালেকশন</h2>
+        {Object.entries(collections).map(([id, label]) => (
+          <Link
+            key={id}
+            href={"/collections/" + id}
+            onClick={() => menu.current.close()}
+          >
+            {label} →
+          </Link>
+        ))}
+      </dialog>
+      <dialog
+        className="drawer bag-sheet"
+        ref={bag}
+        onClose={() => setOpen(false)}
+      >
+        <button
+          className="close"
+          aria-label="Close bag"
+          onClick={() => setOpen(false)}
+        >
+          ×
+        </button>
+        <h2>আপনার ব্যাগ</h2>
+        {!lines.length && <p>ব্যাগে এখনো কোনো পণ্য নেই।</p>}
+        {lines.map((i) => (
+          <div className="bag-line" key={i.slug + i.size}>
+            {i.image && <Image src={i.image} width={62} height={78} alt="" />}
+            <div>
+              <strong>{i.title}</strong>
+              <p>
+                {sizeLabel(i.size)} · {money(i.price)}
+              </p>
+              <button
+                aria-label="Decrease quantity"
+                disabled={i.quantity <= 1}
+                onClick={() => change(i, i.quantity - 1)}
+              >
+                −
+              </button>{" "}
+              {i.quantity}{" "}
+              <button
+                aria-label="Increase quantity"
+                disabled={i.quantity >= i.max}
+                onClick={() => change(i, i.quantity + 1)}
+              >
+                +
+              </button>{" "}
+              <button onClick={() => change(i, 0)}>বাদ দিন</button>
+            </div>
+          </div>
+        ))}
+        <p className="bag-subtotal">
+          পণ্যের মোট{" "}
+          <strong>
+            {money(lines.reduce((sum, i) => sum + i.price * i.quantity, 0))}
+          </strong>
+        </p>
+        {!!lines.length && (
+          <Link
+            className="button"
+            href="/checkout"
+            onClick={() => setOpen(false)}
+          >
+            অর্ডার করুন
+          </Link>
+        )}
+        <button onClick={() => setOpen(false)}>আরও কেনাকাটা করুন</button>
+      </dialog>
+    </>
+  );
+}
 export default function ClientWrapper({ children }) {
-  const [isCartOpen, setIsCartOpen] = useState(false);
-
-  const toggleCartDrawer = () => {
-    setIsCartOpen((prev) => !prev);
-  };
-
   return (
     <CartProvider>
-      {/* ন্যাভবারে ড্রয়ার ওপেন করার ফাংশন পাস করা হলো */}
-      <Navbar toggleCartDrawer={toggleCartDrawer} />
-      
-      {/* মেইন পেজ কনটেন্ট (যা সার্ভার থেকে আসবে) */}
-      <main className="flex-grow">
-        {children}
-      </main>
-
-      {/* ডান পাশের স্লাইডিং কার্ট ড্রয়ার */}
-      <CartDrawer isOpen={isCartOpen} toggleDrawer={toggleCartDrawer} />
-      
-      {/* ফ্লোটিং হোয়াটসঅ্যাপ সাপোর্ট উইজেট */}
-      <WhatsAppWidget />
+      <Header />
+      <main>{children}</main><FardinSupport/>
     </CartProvider>
   );
 }

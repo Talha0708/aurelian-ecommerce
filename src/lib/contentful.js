@@ -35,37 +35,12 @@ const cachedProducts = unstable_cache(freshProducts, ["catalog-v2"], {
 });
 export const listProducts = cache(async () => {
   const products = await cachedProducts();
-  if (!process.env.ORDER_DB_URL || !process.env.ORDER_DB_SERVICE_KEY)
-    return products;
-  const url = new URL(
-    "/rest/v1/aurelian_inventory?select=product_id,size,remaining",
-    process.env.ORDER_DB_URL,
+  const now = Date.now();
+  return products.map(product =>
+    product.offerEndsAt && Date.parse(product.offerEndsAt) <= now
+      ? { ...product, price: product.regular, offerEndsAt: null }
+      : product
   );
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: {
-      apikey: process.env.ORDER_DB_SERVICE_KEY,
-      Authorization: "Bearer " + process.env.ORDER_DB_SERVICE_KEY,
-    },
-  });
-  if (!response.ok) throw Error("Inventory unavailable");
-  const rows = await response.json();
-  const stock = new Map(
-    rows.map((r) => [JSON.stringify([r.product_id, r.size]), r.remaining]),
-  );
-  return products.map((p) => {
-    const variants = Object.fromEntries(
-      Object.entries(p.variants).map(([size, n]) => [
-        size,
-        Math.min(n, stock.get(JSON.stringify([p.id, size])) || 0),
-      ]),
-    );
-    return {
-      ...p,
-      variants,
-      available: Object.values(variants).some((n) => n > 0),
-    };
-  });
 });
 export const readCampaign = unstable_cache(
   async (type, field) => {

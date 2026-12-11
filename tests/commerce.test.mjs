@@ -1,7 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
 import { productFromEntry } from "../src/lib/catalog.mjs";
 import { quote } from "../src/lib/order.mjs";
 const entry = {
@@ -63,52 +61,151 @@ test("reject invalid contacts, variants, quantities and duplicate lines", () => 
   ])
     assert.throws(() => quote({ ...body, ...override }, [p]));
 });
-test("database reserves once, rejects oversell, rolls back failed multi-line order", async () => {
-  const db = await PGlite.create();
-  try {
-    await db.exec(
-      "create role anon;create role authenticated;create role service_role;",
-    );
-    await db.exec(
-      await readFile(
-        new URL("../database/orders.sql", import.meta.url),
-        "utf8",
-      ),
-    );
-    await db.exec("insert into aurelian_inventory values ('p1','1 Yrs',2)");
-    const order = quote(body, [p]),
-      key = crypto.randomUUID();
-    const accept = (id, obj) =>
-      db.query("select accept_aurelian_order($1,$2,$3) as receipt", [
-        id,
-        JSON.stringify(obj),
-        "test",
-      ]);
-    const first = (await accept(key, order)).rows[0].receipt;
-    assert.ok(first.created);
-    assert.deepEqual((await accept(key, order)).rows[0].receipt, {
-      ...first,
-      created: false,
-    });
-    await assert.rejects(accept(crypto.randomUUID(), order));
-    await assert.rejects(accept(key, { ...order, name: "Different" }));
-    await db.exec("update aurelian_inventory set remaining=2");
-    await assert.rejects(
-      accept(crypto.randomUUID(), {
-        ...order,
-        items: [...order.items, { ...order.items[0], id: "z-missing" }],
+import { createCheckout } from "../src/lib/checkout.mjs";
+import { deliverOrder } from "../src/lib/telegram-order.mjs";
+import { permit } from "../src/lib/requests.js";
+
+function mockCheckout({
+  product = p,
+  telegram,
+  trackingFails = false,
+  token = "mock",
+  limiter = () => true,
+} = {}) {
+  const messages = [],
+    events = [];
+  const handler = createCheckout({
+    permit: limiter,
+    freshProducts: async () => [product],
+    deliver: (order, reference) =>
+      deliverOrder(order, reference, {
+        token,
+        chatId: "test-chat",
+        siteUrl: "https://example.test",
+        fetcher: async (url, { body: form }) => {
+          messages.push({ url, form });
+          return telegram
+            ? telegram()
+            : Response.json({ ok: true, result: { message_id: 123 } });
+        },
+      }),
+    trackPurchase: async (...args) => {
+      events.push(args);
+      if (trackingFails) throw Error("Mock Meta outage");
+    },
+  });
+  const key = crypto.randomUUID();
+  const post = async (overrides = {}, requestKey = key) =>
+    handler(
+      new Request("https://example.test/api/order", {
+        method: "POST",
+        headers: { "idempotency-key": requestKey },
+        body: JSON.stringify({ ...body, expectedTotal: 1780, ...overrides }),
       }),
     );
-    assert.equal(
-      (await db.query("select remaining from aurelian_inventory")).rows[0]
-        .remaining,
-      2,
-    );
-    assert.equal(
-      (await db.query("select count(*)::int n from aurelian_orders")).rows[0].n,
-      1,
-    );
-  } finally {
-    await db.close();
+  return { post, messages, events };
+}
+test("Telegram accepts complete server-priced COD receipt; concurrent and later replay share one purchase", async () => {
+  const { post, events, messages } = mockCheckout({ trackingFails: true });
+  const payload = { note: "Ring bell", price: 1, total: 1 };
+  const responses = await Promise.all([post(payload), post(payload)]);
+  assert.deepEqual(
+    responses.map((r) => r.status),
+    [200, 200],
+  );
+  const receipt = await responses[0].json();
+  assert.equal(receipt.total, 1780);
+  assert.deepEqual(await responses[1].json(), receipt);
+  assert.deepEqual(await (await post(payload)).json(), receipt);
+  assert.equal((await post({ note: "Different address" })).status, 409);
+  assert.equal(messages.length, 1);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].slice(0, 4), [
+    "Purchase",
+    receipt.reference,
+    1780,
+    ["party"],
+  ]);
+  const form = messages[0].form;
+  assert.equal(form.get("chat_id"), "test-chat");
+  for (const text of [
+    "AURELIAN",
+    receipt.reference,
+    "Bangladesh time",
+    body.name,
+    body.phone,
+    body.address,
+    body.district,
+    body.thana,
+    "Party Set",
+    "https://example.test/product/party",
+    "1 Yrs",
+    "Quantity: 2",
+    "Unit price: BDT 850",
+    "Subtotal: BDT 1700",
+    "Delivery charge: BDT 80",
+    "Total payable: BDT 1780",
+    "Ring bell",
+    "Cash on Delivery",
+  ])
+    assert.ok(form.get("text").includes(text), text);
+});
+test("invalid CMS pricing, depleted size and stale browser total fail before delivery", async () => {
+  for (const [product, payload, status] of [
+    [{ ...p, variants: { "1 Yrs": 0 } }, {}, 422],
+    [{ ...p, price: 0 }, {}, 422],
+    [{ ...p, price: 850.25 }, {}, 422],
+    [p, { expectedTotal: 1 }, 409],
+  ]) {
+    const { post, messages, events } = mockCheckout({ product });
+    assert.equal((await post(payload)).status, status);
+    assert.equal(messages.length + events.length, 0);
   }
+});
+test("missing Telegram credentials and explicit Telegram rejection cannot confirm or track", async () => {
+  for (const options of [
+    { token: "" },
+    { telegram: () => Response.json({ ok: false }, { status: 403 }) },
+  ]) {
+    const { post, events } = mockCheckout(options);
+    assert.equal((await post()).status, options.token === "" ? 503 : 502);
+    assert.equal(events.length, 0);
+  }
+});
+test("ambiguous transport or acknowledgement is never blindly retried", async () => {
+  for (const telegram of [
+    () => {
+      throw Error("timeout");
+    },
+    () => Response.json({ ok: true, result: {} }),
+    () => new Response("Bad gateway", { status: 502 }),
+  ]) {
+    const { post, events, messages } = mockCheckout({ telegram });
+    const first = await post();
+    assert.equal(first.status, 502);
+    const data = await first.json();
+    assert.equal(data.uncertain, true);
+    assert.deepEqual(await (await post()).json(), data);
+    assert.equal(messages.length, 1);
+    assert.equal(events.length, 0);
+  }
+});
+test("long order arrives as one complete document", async () => {
+  const { post, messages } = mockCheckout({
+    product: { ...p, title: "x".repeat(4100) },
+  });
+  assert.equal((await post()).status, 200);
+  assert.equal(messages.length, 1);
+  assert.ok(messages[0].url.endsWith("/sendDocument"));
+  assert.match(
+    await messages[0].form.get("document").text(),
+    /Cash on Delivery/,
+  );
+});
+test("per-instance delivery limit blocks sixth new attempt", async () => {
+  const { post, messages } = mockCheckout({ limiter: permit });
+  for (let i = 0; i < 5; i++)
+    assert.equal((await post({}, crypto.randomUUID())).status, 200);
+  assert.equal((await post({}, crypto.randomUUID())).status, 429);
+  assert.equal(messages.length, 5);
 });

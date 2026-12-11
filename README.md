@@ -8,15 +8,14 @@ Set CONTENTFUL_SPACE_ID and CONTENTFUL_ACCESS_TOKEN for read-only delivery acces
 
 Five stable collection routes map the existing category strings. Only the two children's categories are enabled for sale under the current assortment policy. Change that policy in src/lib/catalog.mjs when adult inventory is confirmed. Variants retain raw age keys. The two age charts in src/lib/size-guide.mjs contain approximate garment measurements in inches.
 
-## Staging order setup
+## Telegram orders
 
-1. Provision a dedicated Supabase PostgreSQL staging project with its Data API enabled. Apply database/orders.sql once using a privileged migration role. Back up production before a subsequent production rollout.
-2. Populate aurelian_inventory with audited opening quantities keyed by the Contentful entry ID and exact variant key. A missing inventory row means unavailable. The database stores remaining units. Confirmed replenishment updates belong in the database. Catalog availability is capped by the CMS quantity.
-3. Configure ORDER_DB_URL and ORDER_DB_SERVICE_KEY **server-side only**. Restrict ownership and staff access because order payloads include delivery details. Checkout returns 503 until both settings exist.
-4. Use a staging Telegram bot and chat for TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. Notifications follow the database commit. Reconcile notification failures against saved orders. Automated notification retries are not configured.
-5. Keep NEXT_PUBLIC_ENABLE_TRACKING unset or false for local testing. To enable tracking in the target build, configure META_PIXEL_ID, META_ACCESS_TOKEN and an account-supported META_GRAPH_VERSION. Confirm consent requirements and test with separate staging datasets before enabling production collection.
-6. Test repeated submissions, depleted inventory, notification failure, and database recovery before accepting live orders. Configure Vercel firewall rate limits in addition to per-instance request limits.
+Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server. The bot needs permission to send messages and documents to the order chat. SITE_URL is the public origin used for product links. Checkout reads fresh published Contentful prices and size stock, calculates delivery on the server and confirms only after Telegram returns a message ID. Oversized receipts are sent as one text attachment.
+
+An uncertain delivery requires a staff check in Telegram before resubmission. Rate limits and 30-minute duplicate protection are local to one warm server process. Restarts and other instances can accept duplicates. Stock is checked, never reserved or decremented. Staff must reconcile stock and orders manually. Telegram is the only order record.
+
+Enable NEXT_PUBLIC_ENABLE_TRACKING at build time and configure META_PIXEL_ID and META_ACCESS_TOKEN for Meta tracking. The browser and server use the accepted order reference as the Purchase event ID.
 
 ## Verification
 
-Run npm run lint, npm run typecheck and npm test. The database tests use an isolated in-memory PostgreSQL runtime. For browser tests, start a local production preview on port 3179 or set PREVIEW_URL to another loopback origin, then run npm run test:responsive with Chrome installed. Browser tests block external analytics and do not place orders.
+Run npm run lint, npm run typecheck and npm test. Checkout tests mock Contentful, Telegram and conversion delivery. For browser tests, start a local production preview on port 3179 or set PREVIEW_URL to another loopback origin, then run npm run test:responsive with Chrome installed. Browser tests block external analytics and do not place orders.

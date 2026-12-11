@@ -58,16 +58,40 @@ export default function Checkout() {
       const serialized = JSON.stringify(body),
         saved = JSON.parse(sessionStorage.getItem("order_attempt") || "null"),
         key = saved?.body === serialized ? saved.key : crypto.randomUUID();
-      sessionStorage.setItem(
-        "order_attempt",
-        JSON.stringify({ body: serialized, key }),
-      );
-      const response = await fetch("/api/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: serialized,
-      });
-      const data = await response.json();
+      const verifyMessage =
+        "অর্ডার পৌঁছেছে কি না নিশ্চিত হওয়া যায়নি। আবার অর্ডার দেওয়ার আগে হোয়াটসঅ্যাপে যোগাযোগ করুন।";
+      if (saved?.body === serialized && saved.unconfirmed)
+        throw Error(
+          verifyMessage + (saved.reference ? " " + saved.reference : ""),
+        );
+      const attempt = { body: serialized, key, unconfirmed: true };
+      sessionStorage.setItem("order_attempt", JSON.stringify(attempt));
+      let response, data;
+      try {
+        response = await fetch("/api/order", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": key,
+          },
+          body: serialized,
+        });
+        data = await response.json();
+      } catch {
+        throw Error(verifyMessage);
+      }
+      if (data.uncertain) {
+        sessionStorage.setItem(
+          "order_attempt",
+          JSON.stringify({ ...attempt, reference: data.reference }),
+        );
+        throw Error(verifyMessage + " " + data.reference);
+      }
+      if (!response.ok)
+        sessionStorage.setItem(
+          "order_attempt",
+          JSON.stringify({ body: serialized, key }),
+        );
       if (!response.ok)
         throw Error(
           response.status === 422
@@ -79,21 +103,29 @@ export default function Checkout() {
                 : "এই মুহূর্তে অর্ডার নিশ্চিত করা যাচ্ছে না। ফারদিনের সঙ্গে হোয়াটসঅ্যাপে যোগাযোগ করুন।",
         );
       setResult(data);
+      if (process.env.NEXT_PUBLIC_ENABLE_TRACKING === "true") {
+        try {
+          const marker = "purchase:" + data.reference;
+          if (!sessionStorage.getItem(marker)) {
+            sessionStorage.setItem(marker, "1");
+            window.fbq?.(
+              "track",
+              "Purchase",
+              { value: data.total, currency: "BDT" },
+              { eventID: data.reference },
+            );
+            window.gtag?.("event", "purchase", {
+              transaction_id: data.reference,
+              value: data.total,
+              currency: "BDT",
+            });
+          }
+        } catch {
+          /* Analytics cannot change the confirmed order. */
+        }
+      }
       if (direct) sessionStorage.removeItem("aurelian_direct");
       else complete(selected);
-      if (process.env.NEXT_PUBLIC_ENABLE_TRACKING === "true") {
-        window.fbq?.(
-          "track",
-          "Purchase",
-          { value: data.total, currency: "BDT" },
-          { eventID: data.reference },
-        );
-        window.gtag?.("event", "purchase", {
-          transaction_id: data.reference,
-          value: data.total,
-          currency: "BDT",
-        });
-      }
       sessionStorage.removeItem("order_attempt");
     } catch (err) {
       setError(err.message || "Please try again.");
@@ -189,8 +221,14 @@ export default function Checkout() {
                 value={zone}
                 onChange={(e) => setZone(e.target.value)}
               >
-                <option value="dhaka">ঢাকা শহরের ভেতরে · ৳{shippingRates.dhaka.toLocaleString("bn-BD")}</option>
-                <option value="outside">ঢাকা শহরের বাইরে · ৳{shippingRates.outside.toLocaleString("bn-BD")}</option>
+                <option value="dhaka">
+                  ঢাকা শহরের ভেতরে · ৳
+                  {shippingRates.dhaka.toLocaleString("bn-BD")}
+                </option>
+                <option value="outside">
+                  ঢাকা শহরের বাইরে · ৳
+                  {shippingRates.outside.toLocaleString("bn-BD")}
+                </option>
               </select>
             </label>
             <label>

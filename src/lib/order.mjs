@@ -35,6 +35,10 @@ export function quote(body, products) {
       { size, quantity } = line;
     if (
       !p ||
+      !Number.isSafeInteger(p.price) ||
+      p.price <= 0 ||
+      !Number.isSafeInteger(p.regular) ||
+      p.price > p.regular ||
       typeof size !== "string" ||
       !Object.hasOwn(p.variants, size) ||
       !Number.isSafeInteger(quantity) ||
@@ -55,6 +59,8 @@ export function quote(body, products) {
     };
   });
   const shipping = shippingRates[zone];
+  const total = shipping + items.reduce((n, i) => n + i.price * i.quantity, 0);
+  if (!Number.isSafeInteger(total)) throw Error("Invalid order total.");
   return {
     name: name.trim(),
     phone,
@@ -65,6 +71,6 @@ export function quote(body, products) {
     note,
     items,
     shipping,
-    total: shipping + items.reduce((n, i) => n + i.price * i.quantity, 0),
+    total,
   };
 }

@@ -11,8 +11,7 @@ export default async function Home() {
   const kids = products
     .filter((p) => p.category.startsWith("kids-"))
     .sort((a, b) => Number(b.available) - Number(a.available));
-  const now = Date.now();
-  const deadlines = kids.filter(p => p.available).map(p => Date.parse(p.offerEndsAt)).filter(end => end > now);
+  const deadlines = kids.filter(p => p.available).map(p => Date.parse(p.offerEndsAt)).filter(Number.isFinite);
   const nextEnd = Math.min(...deadlines);
   return (
     <>

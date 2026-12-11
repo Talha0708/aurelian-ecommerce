@@ -15,6 +15,7 @@ try {
     /facebook\.com|facebook\.net|google-analytics|googletagmanager/,
     (route) => route.abort(),
   );
+  await page.route("**/api/capi", route => route.fulfill({status:204}));
   await page.goto(url);
   await page.getByRole("heading", { level: 1 }).waitFor();
   const product = await page

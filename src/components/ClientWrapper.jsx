@@ -1,18 +1,22 @@
 "use client";
 import FardinSupport from "./FardinSupport";
 import { track } from "../lib/events";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import Link from "next/link";
-import { useRef, useEffect } from "react";
+import { Suspense, useRef, useEffect } from "react";
 import Image from "next/image";
 import { CartProvider, useCart } from "../context/CartContext";
 import { money, collections, sizeLabel } from "../lib/catalog.mjs";
-function Header() {
+function PageViews() {
   const path = usePathname();
+  const query = useSearchParams().toString();
   useEffect(() => {
     track("PageView", []);
-  }, [path]);
+  }, [path, query]);
+  return null;
+}
+function Header() {
   const search = useRef(null),
     menu = useRef(null),
     bag = useRef(null),
@@ -23,6 +27,7 @@ function Header() {
   }, [open]);
   return (
     <>
+      <Suspense fallback={null}><PageViews /></Suspense>
       <header className="mast">
         <button
           onClick={() => menu.current.showModal()}

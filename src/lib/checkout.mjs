@@ -43,6 +43,11 @@ export function createCheckout({
         outcome === "unavailable" ? 503 : 502,
         "Order could not be delivered.",
       );
+    const lines = order.items.map(({ slug, price, quantity }) => ({
+      slug,
+      price,
+      quantity,
+    }));
     try {
       await trackPurchase(
         "Purchase",
@@ -50,11 +55,20 @@ export function createCheckout({
         order.total,
         order.items.map((i) => i.slug),
         request,
+        {
+          path: "/checkout",
+          phone: order.phone,
+          contents: lines.map((i) => ({
+            id: i.slug,
+            quantity: i.quantity,
+            item_price: i.price,
+          })),
+        },
       );
     } catch {
       /* Conversion delivery is independent of the receipt. */
     }
-    return { status: 200, body: { reference, total: order.total } };
+    return { status: 200, body: { reference, total: order.total, lines } };
   }
   return async function checkout(request) {
     const reply = ({ body, status }) =>

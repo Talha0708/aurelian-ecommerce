@@ -1,3 +1,4 @@
+import MetaPreferences from "../../components/MetaPreferences";
 // src/app/privacy/page.jsx
 
 export const metadata = {
@@ -65,6 +66,7 @@ export default function PrivacyPolicy() {
               shopping experience and measure the success of our marketing
               campaigns.
             </p>
+            <MetaPreferences />
           </section>
 
           <section>

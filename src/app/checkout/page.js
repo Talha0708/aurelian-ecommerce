@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "../../context/CartContext";
 import { sizeLabel } from "../../lib/catalog.mjs";
-import { track } from "../../lib/events";
+import { track, trackAcceptedPurchase, browserAllowsMeta } from "../../lib/events";
 const taka = (n) => n.toLocaleString("en-BD") + " টাকা";
 export default function Checkout() {
   const { lines, complete } = useCart(),
@@ -73,6 +73,7 @@ export default function Checkout() {
           headers: {
             "Content-Type": "application/json",
             "Idempotency-Key": key,
+              "X-Meta-Preference": browserAllowsMeta() ? "allow" : "deny",
           },
           body: serialized,
         });
@@ -103,27 +104,7 @@ export default function Checkout() {
                 : "এই মুহূর্তে অর্ডার নিশ্চিত করা যাচ্ছে না। ফারদিনের সঙ্গে হোয়াটসঅ্যাপে যোগাযোগ করুন।",
         );
       setResult(data);
-      if (process.env.NEXT_PUBLIC_ENABLE_TRACKING === "true") {
-        try {
-          const marker = "purchase:" + data.reference;
-          if (!sessionStorage.getItem(marker)) {
-            sessionStorage.setItem(marker, "1");
-            window.fbq?.(
-              "track",
-              "Purchase",
-              { value: data.total, currency: "BDT" },
-              { eventID: data.reference },
-            );
-            window.gtag?.("event", "purchase", {
-              transaction_id: data.reference,
-              value: data.total,
-              currency: "BDT",
-            });
-          }
-        } catch {
-          /* Analytics cannot change the confirmed order. */
-        }
-      }
+      try { trackAcceptedPurchase(data, data.lines); } catch { /* Analytics never affects acceptance. */ }
       if (direct) sessionStorage.removeItem("aurelian_direct");
       else complete(selected);
       sessionStorage.removeItem("order_attempt");

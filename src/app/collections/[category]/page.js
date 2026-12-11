@@ -8,6 +8,7 @@ export async function generateMetadata({ params }) {
   const { category } = await params;
   return {
     title: collections[category] || "সব কালেকশন",
+    description: (collections[category] || "অরেলিয়ান কালেকশন") + " থেকে পছন্দের পণ্য, দাম ও স্টক দেখুন।",
     alternates: { canonical: "/collections/" + category },
   };
 }
@@ -32,7 +33,7 @@ export default async function Collection({ params, searchParams }) {
         ? a.price - b.price
         : q.sort === "high"
           ? b.price - a.price
-          : b.created.localeCompare(a.created),
+          : Number(b.available)-Number(a.available) || b.created.localeCompare(a.created),
     );
   return (
     <section className="section">

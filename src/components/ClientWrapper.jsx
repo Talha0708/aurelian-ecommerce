@@ -57,7 +57,7 @@ function Header() {
           </Link>
         ))}
       </nav>
-      <dialog className="search-sheet" ref={search}>
+      <dialog className="search-sheet" ref={search} aria-label="পণ্য খুঁজুন">
         <button
           className="close"
           aria-label="Close search"
@@ -89,7 +89,7 @@ function Header() {
           </Link>
         ))}
       </dialog>
-      <dialog className="drawer" ref={menu}>
+      <dialog className="drawer" ref={menu} aria-label="কালেকশন">
         <button
           className="close"
           aria-label="Close navigation"
@@ -110,7 +110,7 @@ function Header() {
       </dialog>
       <dialog
         className="drawer bag-sheet"
-        ref={bag}
+        ref={bag} aria-label="আপনার ব্যাগ"
         onClose={() => setOpen(false)}
       >
         <button
@@ -123,7 +123,7 @@ function Header() {
         <h2>আপনার ব্যাগ</h2>
         {!lines.length && <p>ব্যাগে এখনো কোনো পণ্য নেই।</p>}
         {lines.map((i) => (
-          <div className="bag-line" key={i.slug + i.size}>
+          <div className="bag-line" key={JSON.stringify([i.slug,i.size])}>
             {i.image && <Image src={i.image} width={62} height={78} alt="" />}
             <div>
               <strong>{i.title}</strong>

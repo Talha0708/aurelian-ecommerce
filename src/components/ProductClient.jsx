@@ -10,7 +10,7 @@ import Price from "./Price";
 import Purchase from "./Purchase";
 import ProductCard from "./ProductCard";
 import { track } from "../lib/events";
-export default function ProductClient({ product: p, relatedProducts }) {
+export default function ProductClient({ product: p, relatedProducts, productUrl }) {
   const [idx, select] = useState(0),
     [recent, setRecent] = useState([]),
     start = useRef(0),
@@ -114,7 +114,8 @@ export default function ProductClient({ product: p, relatedProducts }) {
               <Link href="/returns">ফেরতের নিয়ম</Link>
             </p>
           </details>
-          <a href="https://wa.me/8801987573397">হোয়াটসঅ্যাপে জিজ্ঞেস করুন ↗</a>
+          <a href="https://wa.me/8801987573397">হোয়াটসঅ্যাপে জিজ্ঞেস করুন ↗</a>{" · "}
+          <a href={"https://wa.me/?text="+encodeURIComponent(p.title+" "+productUrl)}>পণ্য শেয়ার করুন ↗</a>
         </div>
       </div>
       {guideData && (
@@ -158,7 +159,7 @@ export default function ProductClient({ product: p, relatedProducts }) {
           <a href="https://wa.me/8801987573397">সাইজ নিয়ে সাহায্য নিন ↗</a>
         </dialog>
       )}
-      <dialog ref={zoom}>
+      <dialog ref={zoom} aria-label={p.title}>
         <button
           className="close"
           aria-label="Close zoom"
@@ -175,7 +176,7 @@ export default function ProductClient({ product: p, relatedProducts }) {
           <h2>একই কালেকশনের পোশাক</h2>
           <div className="product-grid">
             {relatedProducts.map((r) => (
-              <ProductCard key={r.slug} product={r} />
+              <ProductCard heading="h3" key={r.slug} product={r} />
             ))}
           </div>
         </>

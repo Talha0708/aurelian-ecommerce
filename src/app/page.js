@@ -15,7 +15,7 @@ export default async function Home() {
   const nextEnd = Math.min(...deadlines);
   return (
     <>
-      <Image className="veranda-banner" src="/aurelian-veranda.webp" width={2006} height={784} sizes="100vw" preload alt="অরেলিয়ানের বারান্দায় কোটি পাঞ্জাবি ও পার্টি সেট পরা দুই শিশু" />
+      <Image className="veranda-banner" src="/aurelian-veranda.webp" width={2006} height={784} sizes="100vw" preload fetchPriority="high" alt="অরেলিয়ানের বারান্দায় কোটি পাঞ্জাবি ও পার্টি সেট পরা দুই শিশু" />
       {Number.isFinite(nextEnd) && <SaleCountdown homepage deadline={new Date(nextEnd).toISOString()} />}
       <nav className="age-shop" aria-label="Shop available outfits by age">
         <strong>বয়স অনুযায়ী কিনুন</strong>

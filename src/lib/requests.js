@@ -2,9 +2,19 @@
 const buckets = new Map();
 export function permit(request, limit, windowMs = 60000, scope = "request") {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return false;
+  const target = new URL(request.url);
+  if (origin && origin !== target.origin) {
+    // Next can reconstruct a loopback request using localhost while the browser uses 127.0.0.1.
+    // Only accept an alias if the actual Host, scheme, and port also match.
+    let source;
+    try { source = new URL(origin); } catch { return false; }
+    const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+    if (!loopback.has(target.hostname) || !loopback.has(source.hostname) ||
+        origin !== source.origin || source.host !== request.headers.get("host") ||
+        target.protocol !== source.protocol || target.port !== source.port) return false;
+  }
   const key =
-    scope + "|" + new URL(request.url).pathname +
+    scope + "|" + target.pathname +
     "|" +
     (request.headers.get("x-vercel-forwarded-for") ||
       request.headers.get("x-forwarded-for") ||

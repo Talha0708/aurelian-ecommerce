@@ -65,6 +65,7 @@ export default async function Page({ params }) {
       <ProductClient
         key={slug}
         product={p}
+        productUrl={url}
         relatedProducts={all
           .filter((x) => x.category === p.category && x.slug !== slug)
           .slice(0, 4)}

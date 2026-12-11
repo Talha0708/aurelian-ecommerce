@@ -214,6 +214,7 @@ test("cold Pixel bootstrap queues ViewContent and retries a transient CAPI failu
   location.pathname = "/product/cold-start";
   track("ViewContent", item);
   await retried;
+  assert.equal(window.fbq.disablePushState,true);
   assert.equal(scriptUrl, "https://connect.facebook.net/en_US/fbevents.js");
   assert.deepEqual(window.fbq.queue[0], ["init", "1518042049641368"]);
   assert.equal(window.fbq.queue[1][3].eventID, posts[0].eventId);

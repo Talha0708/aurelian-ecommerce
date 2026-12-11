@@ -23,6 +23,8 @@ function pixel(name, params, id) {
       else queue.queue.push(args);
     };
     queue.push = queue;
+    // Next navigation is measured explicitly with a shared CAPI event ID.
+    queue.disablePushState = true;
     queue.loaded = true;
     queue.version = "2.0";
     queue.queue = [];
@@ -195,6 +197,7 @@ export function trackAcceptedPurchase(receipt, lines) {
       pixel("Purchase", commerceData(lines, receipt.total), receipt.reference);
   } catch {}
   window.gtag?.("event", "purchase", {
+    items: lines.map(i=>({item_id:i.slug,price:i.price,quantity:i.quantity})),
     transaction_id: receipt.reference,
     value: receipt.total,
     currency: "BDT",

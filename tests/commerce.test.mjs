@@ -209,3 +209,87 @@ test("per-instance delivery limit blocks sixth new attempt", async () => {
   assert.equal((await post({}, crypto.randomUUID())).status, 429);
   assert.equal(messages.length, 5);
 });
+
+test("all nine canonical ages, normalization, aggregated stock and authoritative multi-item totals", () => {
+  const stock = Object.fromEntries(
+    Array.from({ length: 9 }, (_, i) => [i + 1 + " Yrs", 20]),
+  );
+  const product = productFromEntry({
+    ...entry,
+    fields: { ...entry.fields, stockInfo: stock, salePrice: 950 },
+  });
+  const lines = Object.keys(stock).map((size) => ({
+    slug: p.slug,
+    size,
+    quantity: 1,
+  }));
+  for (const phone of [
+    "01700000000",
+    "+880 1700-000000",
+    "8801700000000",
+    "০১৭০০০০০০০০",
+  ]) {
+    const order = quote({ ...body, phone, lines }, [product]);
+    assert.equal(order.items.length, 9);
+    assert.equal(order.phone, "01700000000");
+    assert.equal(order.total, 8630);
+  }
+  const repeated = [
+    { ...lines[0], size: "১ বছর", quantity: 10 },
+    { ...lines[0], quantity: 10 },
+  ];
+  assert.equal(
+    quote({ ...body, lines: repeated }, [product]).items[0].quantity,
+    20,
+  );
+  assert.throws(
+    () => quote({ ...body, lines: [...repeated, lines[0]] }, [product]),
+    /পর্যাপ্ত স্টক/,
+  );
+  for (const override of [
+    { district: "যশোর", thana: "সাভার", zone: "outside" },
+    { district: "ঢাকা", thana: "সাভার", zone: "dhaka" },
+    { name: "11" },
+    { name: " " },
+    { zone: "invalid" },
+  ])
+    assert.throws(() => quote({ ...body, ...override }, [product]));
+  assert.equal(
+    quote({ ...body, thana: "সাভার", zone: "outside" }, [product]).shipping,
+    130,
+  );
+});
+test("empty or zero child variants never fall back to default stock", () => {
+  for (const stockInfo of [{ default: 100 }, { "1 Yrs": 0, default: 100 }])
+    assert.equal(
+      productFromEntry({ ...entry, fields: { ...entry.fields, stockInfo } })
+        .available,
+      false,
+    );
+});
+test("catalog outage blocks Telegram and analytics", async () => {
+  const handler = createCheckout({
+    permit: () => true,
+    freshProducts: async () => {
+      throw Error("offline");
+    },
+    deliver: assert.fail,
+    trackPurchase: assert.fail,
+  });
+  const res = await handler(
+    new Request("https://example.test/api/order", {
+      method: "POST",
+      headers: { "idempotency-key": crypto.randomUUID() },
+      body: JSON.stringify(body),
+    }),
+  );
+  assert.equal(res.status, 503);
+});
+
+test("origin check accepts only the corresponding loopback Host and port", () => {
+  const attempt = (origin, host) => permit(new Request("http://localhost:3198/api/order", {headers:{origin,host}}), 20, 60000, "origin-test");
+  assert.equal(attempt("http://127.0.0.1:3198","127.0.0.1:3198"),true);
+  assert.equal(attempt("http://127.0.0.1:3199","127.0.0.1:3199"),false);
+  assert.equal(attempt("http://127.0.0.1:3198","other.example"),false);
+  assert.equal(attempt("https://other.example","other.example"),false);
+});

@@ -18,7 +18,7 @@ export default function Filters({ children }) {
       >
         খুঁজুন ও বাছাই করুন
       </button>
-      <dialog ref={ref} className="drawer filter-dialog">
+      <dialog aria-label="পণ্য ফিল্টার" ref={ref} className="drawer filter-dialog">
         <button
           className="close"
           aria-label="Close filters"

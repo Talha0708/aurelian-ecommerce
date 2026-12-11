@@ -2,6 +2,7 @@
   "name": "aurelian-ecommerce",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,6 +10,7 @@
     "lint": "eslint",
     "test": "node --test tests/commerce.test.mjs tests/tracking.test.mjs",
     "typecheck": "tsc --noEmit --incremental false",
+    "test:checkout-ui": "node tests/checkout-ui.mjs",
     "test:responsive": "node tests/responsive.mjs"
   },
   "dependencies": {

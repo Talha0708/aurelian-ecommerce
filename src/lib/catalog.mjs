@@ -21,22 +21,38 @@ export function productFromEntry({ sys, fields: f }, now = Date.now()) {
       : 0;
   const active = !f.offerEndsAt || Date.parse(f.offerEndsAt) > now;
   const price =
-    active && f.salePrice > 0 && f.salePrice < regular ? f.salePrice : regular;
+    active &&
+    Number.isSafeInteger(f.salePrice) &&
+    f.salePrice > 0 &&
+    f.salePrice < regular
+      ? f.salePrice
+      : regular;
   const stock = f.stockInfo || {};
   const sizes = Object.keys(stock)
-    .filter((k) => k !== "default")
+    .filter(
+      (k) =>
+        k !== "default" &&
+        (!category.startsWith("kids-") || /^[1-9] Yrs$/.test(k)),
+    )
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   const variants = Object.fromEntries(
     (sizes.length ? sizes : ["default"]).map((k) => [
       k,
-      category.startsWith("kids-") && regular && Number.isSafeInteger(stock[k])
+      category.startsWith("kids-") &&
+      k !== "default" &&
+      regular &&
+      Number.isSafeInteger(stock[k])
         ? Math.max(0, stock[k])
         : 0,
     ]),
   );
-  const photos = [f.image, ...(f.gallery || [])]
+  const photos = [f.image, ...(Array.isArray(f.gallery) ? f.gallery : [])]
     .map((a) => a?.fields?.file?.url)
-    .filter(Boolean)
+    .filter(
+      (url) =>
+        typeof url === "string" &&
+        /^(https:)?\/\/images\.ctfassets\.net\//.test(url),
+    )
     .map((url) => (url.startsWith("//") ? "https:" + url : url));
   const description = (f.description?.content || [])
     .map((p) => p.content?.map((n) => n.value || "").join(""))

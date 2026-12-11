@@ -6,7 +6,7 @@ export async function POST(request) {
     // সিক্রেট টোকেন চেক করা (যাতে অন্য কেউ আপনার সাইট আপডেট করতে না পারে)
     const secret = request.headers.get("x-revalidate-secret");
 
-    if (secret !== process.env.CONTENTFUL_REVALIDATE_SECRET) {
+    if (!secret || secret !== process.env.CONTENTFUL_REVALIDATE_SECRET) {
       return NextResponse.json(
         { message: "Invalid secret token" },
         { status: 401 },

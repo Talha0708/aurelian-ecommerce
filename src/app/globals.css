@@ -407,7 +407,7 @@ main .glass-panel {
   .detail {
     grid-template-columns: 1fr;
   }
-  .card h3 {
+  .card :is(h2,h3) {
     font-size: 1rem;
   }
   .sticky-buy {
@@ -502,7 +502,7 @@ h3,
 .wordmark {
   font-weight: 550;
 }
-.card h3 {
+.card :is(h2,h3) {
   font-weight: 600;
 }
 .campaign-copy h1 {
@@ -1001,7 +1001,7 @@ html[lang="bn"]
     legend,
     .age-shop strong
   ) {
-  font-family: "DM Sans Variable", "Noto Sans Bengali Variable", sans-serif;
+  font-family: "DM Sans Variable", var(--font-bengali), sans-serif;
   letter-spacing: normal;
 }
 html[lang="bn"] .wordmark {
@@ -1372,7 +1372,7 @@ html[lang="bn"] .wordmark {
   font-size: 1.15rem;
 }
 .bill-total strong {
-  font-family: "DM Sans Variable", "Noto Sans Bengali Variable", sans-serif;
+  font-family: "DM Sans Variable", var(--font-bengali), sans-serif;
   font-size: clamp(1.55rem, 3vw, 2rem);
   color: #122e28;
   line-height: 1.45;
@@ -1491,7 +1491,8 @@ html[lang="bn"] .wordmark {
 .clock-digits b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 
 
-.veranda-banner { display: block; width: 100%; height: auto; }
+.veranda-banner { display: block; width: 100%; height: auto; aspect-ratio: 2006 / 784; }
+main:empty, .section[aria-busy="true"] { min-height: 100svh; }
 .sale-clock.veranda-clock {
   margin: 0; border: 0; border-radius: 0; padding: .85rem 5vw;
   background: #143a31; color: #fff5e1; justify-content: center; gap: clamp(.65rem, 3vw, 3rem);
@@ -1548,3 +1549,5 @@ html[lang="bn"] .wordmark {
   .fardin > span { display: none; }
   .fardin .wa-mark { width: 29px; height: 29px; padding: 0; }
 }
+
+.checkout-form [aria-invalid="true"] { outline: 2px solid #aa1b25; outline-offset: 1px; }

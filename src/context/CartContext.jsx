@@ -5,27 +5,24 @@ import {
   useSyncExternalStore,
   useState,
 } from "react";
+import { readLines, sessionValue, applyPrices } from "../lib/cart.mjs";
 const Cart = createContext(null),
   key = "aurelian_cart";
+let memoryOnly = false;
 let raw,
   items = [];
 const empty = [];
 function snapshot() {
-  const value = localStorage.getItem(key);
+  if (memoryOnly) return items;
+  let value;
+  try {
+    value = localStorage.getItem(key);
+  } catch {
+    return items;
+  }
   if (value !== raw) {
     raw = value;
-    try {
-      items = JSON.parse(value || "[]")
-        .filter((i) => i.slug && i.quantity > 0)
-        .map((i) => ({
-          ...i,
-          size: i.size || i.selectedSize || "default",
-          image: i.image || i.images?.[0],
-          max: i.max ?? i.stockInfo?.[i.selectedSize || "default"] ?? 0,
-        }));
-    } catch {
-      items = [];
-    }
+    items = readLines(value);
   }
   return items;
 }
@@ -38,7 +35,13 @@ function subscribe(cb) {
   };
 }
 function save(next) {
-  localStorage.setItem(key, JSON.stringify(next));
+  items = next;
+  try {
+    raw = JSON.stringify(next);
+    localStorage.setItem(key, raw);
+  } catch {
+    memoryOnly = true;
+  }
   window.dispatchEvent(new Event("bag"));
 }
 export function CartProvider({ children }) {
@@ -57,7 +60,7 @@ export function CartProvider({ children }) {
     };
     if (direct) {
       if (quantity > max) return false;
-      sessionStorage.setItem("aurelian_direct", JSON.stringify([line]));
+      sessionValue("aurelian_direct", JSON.stringify([line]));
       return true;
     }
     const current = snapshot(),
@@ -85,6 +88,9 @@ export function CartProvider({ children }) {
       ),
     );
   }
+  function refreshPrices(prices) {
+    save(applyPrices(snapshot(), prices));
+  }
   function complete(ordered) {
     save(
       snapshot().flatMap((i) => {
@@ -100,7 +106,9 @@ export function CartProvider({ children }) {
     );
   }
   return (
-    <Cart.Provider value={{ lines, open, setOpen, add, change, complete }}>
+    <Cart.Provider
+      value={{ lines, open, setOpen, add, change, complete, refreshPrices }}
+    >
       {children}
     </Cart.Provider>
   );

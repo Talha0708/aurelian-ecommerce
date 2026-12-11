@@ -3,7 +3,7 @@ import { permit } from "../../../lib/requests.js";
 import { commerceData } from "../../../lib/meta-policy.mjs";
 
 export async function POST(req) {
-  if (!requestAllowsMeta(req)) return new Response(null, { status: 204 });
+  if (!requestAllowsMeta(req)) return new Response(null, { status: 204, headers: {"X-Meta-Delivery":"skipped","Cache-Control":"no-store"} });
   if (!permit(req, 90)) return new Response(null, { status: 429 });
   try {
     const raw = await req.text();
@@ -45,7 +45,7 @@ export async function POST(req) {
       req,
       { path, time, contents: data.contents },
     );
-    return new Response(null, { status: result === "accepted" ? 204 : 502 });
+    return new Response(null, { headers: {"X-Meta-Delivery":result,"Cache-Control":"no-store"}, status: result === "accepted" ? 204 : 502 });
   } catch {
     return new Response(null, { status: 400 });
   }

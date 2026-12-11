@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { collections } from "../lib/catalog.mjs";
 import Price from "./Price";
 import Purchase from "./Purchase";
-export default function ProductCard({ product: p }) {
+export default function ProductCard({ product: p, heading: Heading = "h2" }) {
   const dialog = useRef(null);
   return (
     <article className="card">
@@ -26,11 +26,11 @@ export default function ProductCard({ product: p }) {
       </div>
       <small>{collections[p.category]}</small>
       <Link href={"/product/" + p.slug}>
-        <h3>{p.title}</h3>
+        <Heading>{p.title}</Heading>
       </Link>
       <Price product={p}/>
       <small>{p.available ? "স্টকে আছে" : "স্টক শেষ"}</small>
-      <dialog ref={dialog}>
+      <dialog ref={dialog} aria-label={p.title}>
         <button
           className="close"
           onClick={() => dialog.current.close()}

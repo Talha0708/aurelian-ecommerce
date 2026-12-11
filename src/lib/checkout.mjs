@@ -20,11 +20,28 @@ export function createCheckout({
     let order;
     try {
       order = quote(body, products);
-    } catch {
-      return fail(422, "Invalid customer details, price or stock.");
+    } catch (error) {
+      return {
+        status: 422,
+        body: {
+          field: error.field || "lines",
+          error: error.field ? error.message : "অর্ডারের তথ্য যাচাই করুন।",
+        },
+      };
     }
     if (order.total !== body.expectedTotal)
-      return fail(409, "Order total has changed.");
+      return {
+        status: 409,
+        body: {
+          error: "পণ্যের মূল্য পরিবর্তন হয়েছে। নতুন মোট দেখে আবার অর্ডার করুন।",
+          prices: order.items.map(({ slug, size, price, stock }) => ({
+            slug,
+            size,
+            price,
+            stock,
+          })),
+        },
+      };
     if (!permit(request, 5, 600000, "delivery"))
       return fail(429, "Too many checkout attempts.");
     const reference = "AUR-" + randomUUID();
@@ -41,7 +58,7 @@ export function createCheckout({
     if (outcome !== "accepted")
       return fail(
         outcome === "unavailable" ? 503 : 502,
-        "Order could not be delivered.",
+        "টেলিগ্রামে অর্ডার পাঠানো সম্ভব হয়নি।",
       );
     const lines = order.items.map(({ slug, price, quantity }) => ({
       slug,
@@ -80,9 +97,21 @@ export function createCheckout({
       return reply(fail(400, "Invalid checkout reference."));
     let raw, body;
     try {
-      raw = await request.text();
-      if (Buffer.byteLength(raw) > 16000)
-        return reply(fail(413, "Order too large."));
+      const reader = request.body?.getReader();
+      if (!reader) return reply(fail(400, "Invalid order."));
+      const chunks = [];
+      let bytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > 16000) {
+          await reader.cancel();
+          return reply(fail(413, "Order too large."));
+        }
+        chunks.push(value);
+      }
+      raw = Buffer.concat(chunks).toString("utf8");
       body = JSON.parse(raw);
     } catch {
       return reply(fail(400, "Invalid order."));

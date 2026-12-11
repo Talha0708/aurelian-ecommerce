@@ -84,7 +84,7 @@ export async function sendMeta(name, id, value, ids, request, context = {}) {
         },
         body: JSON.stringify({
           data: [data],
-          test_event_code: process.env.META_TEST_EVENT_CODE || undefined,
+          test_event_code: process.env.VERCEL_ENV === "production" ? undefined : process.env.META_TEST_EVENT_CODE || undefined,
         }),
         signal: AbortSignal.timeout(3500),
         redirect: "error",

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 export default function SaleCountdown({ deadline, homepage = false }) {
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] = useState(null);
   useEffect(() => {
     const end = Date.parse(deadline);
     const tick = () => {
@@ -14,7 +14,7 @@ export default function SaleCountdown({ deadline, homepage = false }) {
     tick();
     return () => clearInterval(interval);
   }, [deadline]);
-  if (!seconds) return null;
+  if (seconds === 0) return null;
   const parts = [
     ["দিন", Math.floor(seconds / 86400)],
     ["ঘণ্টা", Math.floor(seconds / 3600) % 24],
@@ -26,7 +26,7 @@ export default function SaleCountdown({ deadline, homepage = false }) {
       <strong>{homepage ? "পরবর্তী অফার শেষ হতে বাকি" : "অফার শেষ হতে বাকি"}</strong>
       <div className="clock-digits" role="timer" aria-label="অফারের বাকি সময়">
         {parts.map(([unit, amount]) => (
-          <span key={unit}><b>{amount.toLocaleString("bn-BD", { minimumIntegerDigits: 2, useGrouping: false })}</b>{unit}</span>
+          <span key={unit}><b>{seconds === null ? "––" : amount.toLocaleString("bn-BD", { minimumIntegerDigits: 2, useGrouping: false })}</b>{unit}</span>
         ))}
       </div>
     </div>

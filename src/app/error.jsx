@@ -2,10 +2,10 @@
 export default function ErrorBoundary({ reset }) {
   return (
     <section className="section">
-      <h1>Collection temporarily unavailable</h1>
-      <p>Please try loading the store again.</p>
+      <h1>এই মুহূর্তে পণ্য লোড করা যাচ্ছে না</h1>
+      <p>কিছুক্ষণ পর আবার চেষ্টা করুন।</p>
       <button className="button" onClick={reset}>
-        Try again
+        আবার চেষ্টা করুন
       </button>
     </section>
   );

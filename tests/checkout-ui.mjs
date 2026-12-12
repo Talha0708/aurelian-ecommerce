@@ -18,16 +18,19 @@ const slug = "arctic-royal-4-pcs-panjabi-set",
   };
 const b = await chromium.launch({ channel: "chrome" });
 try {
-  const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const p = await b.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const requests = [],
     receipts = [];
   const handler = createCheckout({
-    permit: () => true,
     freshProducts: async () => [
       product,
-      ...Array.from({ length: 8 }, (_, i) => ({
+      ...Array.from({ length: 10 }, (_, i) => ({
         ...product,
         slug: "fixture-" + i,
         id: "fixture-" + i,
@@ -103,6 +106,37 @@ try {
   await button("Close zoom").click();
   await button("সাইজ গাইড").click();
   await button("Close size guide").click();
+  await age(1);
+  const qty = p.locator("#buy input");
+  const plus = button("পরিমাণ বাড়ান"),
+    minus = button("পরিমাণ কমান");
+  assert.ok(await minus.isDisabled());
+  for (let n = 1; n <= 10; n++) {
+    if (n > 1) await plus.tap();
+    assert.equal(
+      await p.locator("#buy output").innerText(),
+      "৳" + (950 * n).toLocaleString("bn-BD"),
+    );
+  }
+  await minus.tap();
+  assert.equal(await qty.inputValue(), "9");
+  await qty.fill("");
+  assert.equal(await qty.inputValue(), "");
+  await qty.fill("২৫");
+  await qty.blur();
+  assert.equal(await qty.inputValue(), "20");
+  assert.ok(await plus.isDisabled());
+  await qty.fill("0");
+  await qty.blur();
+  assert.equal(await qty.inputValue(), "1");
+  await qty.fill("৩");
+  await age(2);
+  assert.equal(await qty.inputValue(), "3");
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.locator(".sticky-buy").tap();
+  await p.getByText(/× 3/).waitFor();
+  assert.match(await p.locator(".bill-total").innerText(), /2,930/);
+  await openProduct();
   for (let i = 1; i <= 9; i++) {
     await age(i);
     await button("ব্যাগে রাখুন").click();
@@ -136,6 +170,7 @@ try {
   await count(9);
   await openProduct();
   await age(4);
+  await qty.fill("2");
   await orderNow();
   await count(1);
   await fill("+880 1700-000000");
@@ -143,7 +178,8 @@ try {
   await p.getByText("অর্ডার নিশ্চিত হয়েছে").waitFor();
   assert.equal(requests.at(-1).lines.length, 1);
   assert.equal(requests.at(-1).lines[0].size, "4 Yrs");
-  assert.equal(requests.at(-1).expectedTotal, 1030);
+  assert.equal(requests.at(-1).expectedTotal, 1980);
+  assert.match(receipts.at(-1), /Quantity: 2/);
   await bag();
   await checkout();
   await count(9);
@@ -152,6 +188,23 @@ try {
   await p.getByText("সঠিক মোবাইল নম্বর লিখুন।").waitFor();
   assert.equal(await p.locator("[name=name]").inputValue(), "Test customer");
   await p.locator("[name=phone]").fill("০১৭০০০০০০০০");
+  await p.route(
+    "**/api/order",
+    (r) =>
+      r.fulfill({
+        status: 429,
+        headers: { "Retry-After": "59" },
+        contentType: "text/html",
+        body: "Too many requests",
+      }),
+    { times: 1 },
+  );
+  await submit();
+  await p.getByRole("alert").filter({ hasText: "৫৯ সেকেন্ড" }).waitFor();
+  assert.equal(await p.locator("[name=name]").inputValue(), "Test customer");
+  await count(9);
+  assert.equal(await p.getByText("অর্ডার নিশ্চিত হয়েছে").count(), 0);
+  assert.equal(receipts.length, 1);
   await submit();
   await p.getByText("অর্ডার নিশ্চিত হয়েছে").waitFor();
   assert.equal(requests.at(-1).lines.length, 9);
@@ -181,7 +234,7 @@ try {
   await isolated.getByRole("link", { name: "অর্ডার করুন", exact: true }).click();
   await isolated.locator(".receipt-item").first().waitFor();
   await isolated.close();
-  for (const totalLines of [1, 8]) {
+  for (const totalLines of [1, 8, 10]) {
     const testPage = await b.newPage();
     await testPage
       .context()

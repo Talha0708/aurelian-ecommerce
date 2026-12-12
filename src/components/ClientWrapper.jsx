@@ -1,5 +1,6 @@
 "use client";
 import FardinSupport from "./FardinSupport";
+import { Menu, Search, ShoppingBag } from "lucide-react";
 import { track } from "../lib/events";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -20,7 +21,18 @@ function Header() {
   const search = useRef(null),
     menu = useRef(null),
     bag = useRef(null),
+    departments = useRef(null),
+    path = usePathname(),
     { lines, open, setOpen, change } = useCart();
+  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  useEffect(() => {
+    const nav = departments.current;
+    const active = nav.querySelector('[aria-current="page"]');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    const chip = active.getBoundingClientRect(), bounds = nav.getBoundingClientRect();
+    if (chip.left < bounds.left + 16 || chip.right > bounds.right - 16)
+      nav.scrollLeft += chip.left - bounds.left - (nav.clientWidth - chip.width) / 2;
+  }, [path]);
   useEffect(() => {
     if (open && !bag.current.open) bag.current.showModal();
     else if (!open && bag.current.open) bag.current.close();
@@ -31,9 +43,9 @@ function Header() {
       <header className="mast">
         <button
           onClick={() => menu.current.showModal()}
-          aria-label="Open collections menu"
+          aria-label="কালেকশন মেনু খুলুন"
         >
-          ☰ <span>কালেকশন</span>
+          <Menu aria-hidden="true" /><span className="desktop-label">☰ কালেকশন</span>
         </button>
         <Link className="wordmark" href="/">
           AURELIAN
@@ -43,16 +55,17 @@ function Header() {
             onClick={() => search.current.showModal()}
             aria-label="পণ্য খুঁজুন"
           >
-            খুঁজুন
+            <Search aria-hidden="true" /><span className="desktop-label">খুঁজুন</span>
           </button>
-          <button onClick={() => setOpen(true)}>
-            ব্যাগ ({lines.reduce((n, i) => n + i.quantity, 0)})
+          <button className="bag-trigger" aria-label={`ব্যাগ (${count})`} onClick={() => setOpen(true)}>
+            <ShoppingBag aria-hidden="true" /><span className="desktop-label">ব্যাগ ({count})</span>
+            {count > 0 && <span aria-hidden="true" className="bag-badge">{count > 99 ? "99+" : count.toLocaleString("bn-BD")}</span>}
           </button>
         </nav>
       </header>
-      <nav className="department-nav" aria-label="Departments">
+      <nav className="department-nav" ref={departments} aria-label="কালেকশনসমূহ">
         {Object.entries(collections).map(([id, label]) => (
-          <Link key={id} href={"/collections/" + id}>
+          <Link key={id} href={"/collections/" + id} aria-current={path === "/collections/" + id ? "page" : undefined}>
             {label}
           </Link>
         ))}

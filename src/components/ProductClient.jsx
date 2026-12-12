@@ -4,7 +4,7 @@ import { sizeGuides } from "../lib/size-guide.mjs";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { collections, money } from "../lib/catalog.mjs";
+import { collections } from "../lib/catalog.mjs";
 import SaleCountdown from "./SaleCountdown";
 import Price from "./Price";
 import Purchase from "./Purchase";
@@ -104,7 +104,7 @@ export default function ProductClient({ product: p, relatedProducts, productUrl 
             </button>
           )}
           <div id="buy" className="buy-panel">
-            <Purchase product={p} />
+            <Purchase key={p.slug} product={p} sticky />
           </div>
           <details>
             <summary>ডেলিভারি ও ফেরত</summary>
@@ -191,10 +191,6 @@ export default function ProductClient({ product: p, relatedProducts, productUrl 
           ))}
         </>
       )}
-      <a className="sticky-buy button" href="#buy">
-        {p.available ? "সাইজ বেছে অর্ডার করুন" : "স্টক দেখুন"} ·{" "}
-        {money(p.price)}
-      </a>
     </section>
   );
 }

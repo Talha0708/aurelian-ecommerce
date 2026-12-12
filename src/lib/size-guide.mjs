@@ -1,12 +1,12 @@
 // Approximate garment measurements in inches. Rows follow Contentful's 1–9 Yrs keys.
 export const sizeGuides = {
   "kids-koti-panjabi": {
-    title: "৪ পিস কোটি পাঞ্জাবি সেট",
+    title: "৪ পিস কটি পাঞ্জাবি সেট",
     fields: [
       "পাঞ্জাবির বুক",
       "পাঞ্জাবির লম্বা",
-      "কোটির বুক",
-      "কোটির লম্বা",
+      "কটির বুক",
+      "কটির লম্বা",
       "পায়জামার লম্বা",
     ],
     rows: [
@@ -26,8 +26,8 @@ export const sizeGuides = {
     fields: [
       "শার্টের বুক",
       "শার্টের লম্বা",
-      "কোটির বুক",
-      "কোটির লম্বা",
+      "কটির বুক",
+      "কটির লম্বা",
       "প্যান্টের লম্বা",
     ],
     rows: [

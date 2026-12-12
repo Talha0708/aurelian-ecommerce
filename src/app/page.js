@@ -15,7 +15,7 @@ export default async function Home() {
   const nextEnd = Math.min(...deadlines);
   return (
     <>
-      <Image className="veranda-banner" src="/aurelian-veranda.webp" width={2006} height={784} sizes="100vw" preload fetchPriority="high" alt="অরেলিয়ানের বারান্দায় কোটি পাঞ্জাবি ও পার্টি সেট পরা দুই শিশু" />
+      <Image className="veranda-banner" src="/aurelian-veranda.webp" width={2006} height={784} sizes="100vw" preload fetchPriority="high" alt="অরেলিয়ানের বারান্দায় কটি পাঞ্জাবি ও পার্টি সেট পরা দুই শিশু" />
       {Number.isFinite(nextEnd) && <SaleCountdown homepage deadline={new Date(nextEnd).toISOString()} />}
       <nav className="age-shop" aria-label="Shop available outfits by age">
         <strong>বয়স অনুযায়ী কিনুন</strong>
@@ -63,7 +63,7 @@ export default async function Home() {
                     {id === "kids-koti-panjabi" ? "৪ পিসের সেট" : "৫ পিসের সেট"}
                   </small>
                   <h3>
-                    {id === "kids-koti-panjabi" ? "কোটি পাঞ্জাবি" : "পার্টি সেট"}
+                    {id === "kids-koti-panjabi" ? "কটি পাঞ্জাবি" : "পার্টি সেট"}
                   </h3>
                   <p>শুরু {money(Math.min(...group.map((x) => x.price)))}</p>
                   <span>সব দেখুন →</span>

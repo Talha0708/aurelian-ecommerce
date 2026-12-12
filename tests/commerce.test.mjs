@@ -64,18 +64,19 @@ test("reject invalid contacts, variants, quantities and duplicate lines", () => 
 import { createCheckout } from "../src/lib/checkout.mjs";
 import { deliverOrder } from "../src/lib/telegram-order.mjs";
 import { permit } from "../src/lib/requests.js";
+import { createCheckoutLimiter } from "../src/lib/checkout-limits.mjs";
 
 function mockCheckout({
   product = p,
   telegram,
   trackingFails = false,
   token = "mock",
-  limiter = () => true,
+  limiter = createCheckoutLimiter({ vercel: true }),
 } = {}) {
   const messages = [],
     events = [];
   const handler = createCheckout({
-    permit: limiter,
+    checkLimit: limiter,
     freshProducts: async () => [product],
     deliver: (order, reference) =>
       deliverOrder(order, reference, {
@@ -95,11 +96,15 @@ function mockCheckout({
     },
   });
   const key = crypto.randomUUID();
-  const post = async (overrides = {}, requestKey = key) =>
+  const post = async (overrides = {}, requestKey = key, headers = {}) =>
     handler(
       new Request("https://example.test/api/order", {
         method: "POST",
-        headers: { "idempotency-key": requestKey },
+        headers: {
+          "idempotency-key": requestKey,
+          "x-vercel-forwarded-for": "192.0.2.1",
+          ...headers,
+        },
         body: JSON.stringify({ ...body, expectedTotal: 1780, ...overrides }),
       }),
     );
@@ -203,11 +208,116 @@ test("long order arrives as one complete document", async () => {
   );
 });
 test("per-instance delivery limit blocks sixth new attempt", async () => {
-  const { post, messages } = mockCheckout({ limiter: permit });
+  const { post, messages, events } = mockCheckout();
   for (let i = 0; i < 5; i++)
     assert.equal((await post({}, crypto.randomUUID())).status, 200);
-  assert.equal((await post({}, crypto.randomUUID())).status, 429);
+  const denied = await post({}, crypto.randomUUID());
+  assert.equal(denied.status, 429);
+  assert.equal((await denied.json()).code, "delivery_legacy_network_limit");
+  assert.equal(events.length, 5);
   assert.equal(messages.length, 5);
+});
+
+test("100 simultaneous buyers on one IP can re-quote and order independently", async () => {
+  let time = 1000;
+  const { post, messages, events } = mockCheckout({
+    limiter: createCheckoutLimiter({ vercel: true, now: () => time }),
+  });
+  const buyers = Array.from({ length: 100 }, (_, i) => ({
+    payload: { phone: "017" + String(i).padStart(8, "0") },
+    key: crypto.randomUUID(),
+    headers: { "x-checkout-session": crypto.randomUUID() },
+  }));
+  const quotes = await Promise.all(
+    buyers.map((b) =>
+      post({ ...b.payload, expectedTotal: 1 }, b.key, b.headers),
+    ),
+  );
+  assert.ok(quotes.every((r) => r.status === 409));
+  const orders = await Promise.all(
+    buyers.map((b) => post(b.payload, b.key, b.headers)),
+  );
+  assert.ok(orders.every((r) => r.status === 200));
+  const receipts = await Promise.all(orders.map((r) => r.json()));
+  assert.equal(new Set(receipts.map((r) => r.reference)).size, 100);
+  const next = () =>
+    post({ phone: "01900000000" }, crypto.randomUUID(), {
+      "x-checkout-session": crypto.randomUUID(),
+    });
+  let denied = await next();
+  assert.equal(denied.status, 429);
+  assert.equal(denied.headers.get("retry-after"), "60");
+  assert.equal((await denied.json()).code, "request_network_limit");
+  time += 60000;
+  denied = await next();
+  assert.equal(denied.status, 429);
+  assert.equal(denied.headers.get("retry-after"), "540");
+  assert.equal((await denied.json()).code, "delivery_network_limit");
+  assert.equal(messages.length, 100);
+  assert.equal(events.length, 100);
+  const other = await post({ phone: "01900000001" }, crypto.randomUUID(), {
+    "x-checkout-session": crypto.randomUUID(),
+    "x-vercel-forwarded-for": "192.0.2.2",
+  });
+  assert.equal(other.status, 200);
+  const replay = await post(
+    buyers[0].payload,
+    buyers[0].key,
+    buyers[0].headers,
+  );
+  assert.deepEqual(await replay.json(), receipts[0]);
+  assert.equal(messages.length, 101);
+  time += 540000;
+  assert.equal((await next()).status, 200);
+});
+
+test("personal limits survive phone formatting, session changes, and shared networks", async () => {
+  let time = 0;
+  const { post, messages, events } = mockCheckout({
+    limiter: createCheckoutLimiter({ vercel: true, now: () => time }),
+  });
+  const headers = { "x-checkout-session": crypto.randomUUID() };
+  const send = (payload = {}, h = headers) =>
+    post(payload, crypto.randomUUID(), h);
+  for (let i = 0; i < 5; i++) assert.equal((await send()).status, 200);
+  time = 1234;
+  const session = await send({ phone: "01900000000" });
+  assert.equal(session.status, 429);
+  assert.equal(session.headers.get("retry-after"), "599");
+  assert.equal((await session.json()).code, "delivery_session_limit");
+  const phone = await send(
+    { phone: "+880 1700-000000" },
+    {
+      "x-checkout-session": crypto.randomUUID(),
+      "x-vercel-forwarded-for": "192.0.2.2",
+    },
+  );
+  assert.equal((await phone.json()).code, "delivery_phone_limit");
+  for (let i = 0; i < 14; i++)
+    assert.equal((await send({ phone: "invalid" })).status, 422);
+  const burst = await send();
+  assert.equal(burst.status, 429);
+  assert.equal((await burst.json()).code, "request_session_limit");
+  assert.equal(burst.headers.get("retry-after"), "59");
+  assert.equal(messages.length, 5);
+  assert.equal(events.length, 5);
+  time = 600000;
+  assert.equal((await send()).status, 200);
+});
+
+test("origin and missing or ambiguous proxy identity are distinct from throttling", async () => {
+  const { post, events, messages } = mockCheckout();
+  for (const [headers, status] of [
+    [{ origin: "https://other.example" }, 403],
+    [{ "x-vercel-forwarded-for": "", "x-forwarded-for": "192.0.2.99" }, 503],
+    [{ "x-vercel-forwarded-for": "192.0.2.1, 192.0.2.2" }, 503],
+    [{ "x-vercel-forwarded-for": "fe80::1%eth0" }, 503],
+  ]) {
+    const res = await post({}, crypto.randomUUID(), headers);
+    assert.equal(res.status, status);
+    assert.equal(res.headers.has("retry-after"), false);
+  }
+  assert.equal(events.length + messages.length, 0);
 });
 
 test("all nine canonical ages, normalization, aggregated stock and authoritative multi-item totals", () => {
@@ -269,7 +379,7 @@ test("empty or zero child variants never fall back to default stock", () => {
 });
 test("catalog outage blocks Telegram and analytics", async () => {
   const handler = createCheckout({
-    permit: () => true,
+    checkLimit: () => null,
     freshProducts: async () => {
       throw Error("offline");
     },
@@ -287,9 +397,17 @@ test("catalog outage blocks Telegram and analytics", async () => {
 });
 
 test("origin check accepts only the corresponding loopback Host and port", () => {
-  const attempt = (origin, host) => permit(new Request("http://localhost:3198/api/order", {headers:{origin,host}}), 20, 60000, "origin-test");
-  assert.equal(attempt("http://127.0.0.1:3198","127.0.0.1:3198"),true);
-  assert.equal(attempt("http://127.0.0.1:3199","127.0.0.1:3199"),false);
-  assert.equal(attempt("http://127.0.0.1:3198","other.example"),false);
-  assert.equal(attempt("https://other.example","other.example"),false);
+  const attempt = (origin, host) =>
+    permit(
+      new Request("http://localhost:3198/api/order", {
+        headers: { origin, host },
+      }),
+      20,
+      60000,
+      "origin-test",
+    );
+  assert.equal(attempt("http://127.0.0.1:3198", "127.0.0.1:3198"), true);
+  assert.equal(attempt("http://127.0.0.1:3199", "127.0.0.1:3199"), false);
+  assert.equal(attempt("http://127.0.0.1:3198", "other.example"), false);
+  assert.equal(attempt("https://other.example", "other.example"), false);
 });

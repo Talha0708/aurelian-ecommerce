@@ -1,11 +1,9 @@
-import { permit } from "../../../lib/requests";
 import { freshProducts } from "../../../lib/contentful";
 import { createCheckout } from "../../../lib/checkout.mjs";
 import { deliverOrder } from "../../../lib/telegram-order.mjs";
 import { sendMeta } from "../../../lib/meta";
 
 export const POST = createCheckout({
-  permit,
   freshProducts,
   trackPurchase: sendMeta,
   deliver: (order, reference) =>

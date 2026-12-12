@@ -1,6 +1,6 @@
 // Per-instance origin and burst protection.
 const buckets = new Map();
-export function permit(request, limit, windowMs = 60000, scope = "request") {
+export function allowedOrigin(request) {
   const origin = request.headers.get("origin");
   const target = new URL(request.url);
   if (origin && origin !== target.origin) {
@@ -13,6 +13,12 @@ export function permit(request, limit, windowMs = 60000, scope = "request") {
         origin !== source.origin || source.host !== request.headers.get("host") ||
         target.protocol !== source.protocol || target.port !== source.port) return false;
   }
+  return true;
+}
+
+export function permit(request, limit, windowMs = 60000, scope = "request") {
+  if (!allowedOrigin(request)) return false;
+  const target = new URL(request.url);
   const key =
     scope + "|" + target.pathname +
     "|" +

@@ -106,16 +106,37 @@ function CheckoutForm({ mode }) {
       sessionValue("order_attempt", JSON.stringify(attempt));
       let response, data;
       try {
+        const session = sessionValue("checkout_session") || crypto.randomUUID();
+        sessionValue("checkout_session", session);
         response = await fetch("/api/order", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Idempotency-Key": key,
+            "X-Checkout-Session": session,
             "X-Meta-Preference": browserAllowsMeta() ? "allow" : "deny",
           },
           body: serialized,
         });
-        data = await response.json();
+        if (response.status === 429) {
+          // The proxy can return HTML. HTTP 429 is already a definite rejection.
+          const header = response.headers.get("Retry-After") || "";
+          const seconds = /^\d+$/.test(header)
+            ? Number(header)
+            : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+          const wait =
+            Number.isSafeInteger(seconds) && seconds > 0
+              ? seconds.toLocaleString("bn-BD") + " সেকেন্ড পরে"
+              : "কিছুক্ষণ পরে";
+          data = {
+            error:
+              "অল্প সময়ে অনেকবার অর্ডারের চেষ্টা হয়েছে। " +
+              wait +
+              " আবার চেষ্টা করুন।",
+          };
+        } else {
+          data = await response.json();
+        }
       } catch {
         throw Error(verifyMessage);
       }
@@ -146,17 +167,22 @@ function CheckoutForm({ mode }) {
             ?.scrollIntoView({ block: "center" });
         throw Error(data.error);
       }
+      if (
+        !response.ok &&
+        (response.status === 403 ||
+          response.status === 429 ||
+          data.code?.startsWith("checkout_"))
+      )
+        throw Error(data.error || "কিছুক্ষণ পরে আবার চেষ্টা করুন।");
       if (!response.ok)
         throw Error(
           response.status === 422
             ? "তথ্যগুলো ও পণ্যের স্টক আবার যাচাই করুন।"
             : response.status === 409
               ? "পণ্যের মূল্য পরিবর্তন হয়েছে। ব্যাগে ফিরে যাচাই করুন।"
-              : response.status === 429
-                ? "কিছুক্ষণ পর আবার চেষ্টা করুন।"
-                : response.status === 502
-                  ? "টেলিগ্রামে অর্ডার পাঠানো সম্ভব হয়নি।"
-                  : "এই মুহূর্তে অর্ডার নিশ্চিত করা যাচ্ছে না। ফারদিনের সঙ্গে হোয়াটসঅ্যাপে যোগাযোগ করুন।",
+              : response.status === 502
+                ? "টেলিগ্রামে অর্ডার পাঠানো সম্ভব হয়নি।"
+                : "এই মুহূর্তে অর্ডার নিশ্চিত করা যাচ্ছে না। ফারদিনের সঙ্গে হোয়াটসঅ্যাপে যোগাযোগ করুন।",
         );
       setResult(data);
       try {

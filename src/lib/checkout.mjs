@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { quote } from "./order.mjs";
+import { checkoutBusy, createCheckoutLimiter } from "./checkout-limits.mjs";
 
 export function createCheckout({
-  permit,
+  checkLimit = createCheckoutLimiter(),
   freshProducts,
   deliver,
   trackPurchase,
@@ -42,8 +43,8 @@ export function createCheckout({
           })),
         },
       };
-    if (!permit(request, 5, 600000, "delivery"))
-      return fail(429, "Too many checkout attempts.");
+    const blocked = checkLimit(request, order.phone);
+    if (blocked) return blocked;
     const reference = "AUR-" + randomUUID();
     const outcome = await deliver(order, reference);
     if (outcome === "unknown")
@@ -88,10 +89,16 @@ export function createCheckout({
     return { status: 200, body: { reference, total: order.total, lines } };
   }
   return async function checkout(request) {
-    const reply = ({ body, status }) =>
-      Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-    if (!permit(request, 20))
-      return reply(fail(429, "Please wait before trying again."));
+    const reply = ({ body, status, retryAfter }) =>
+      Response.json(body, {
+        status,
+        headers: {
+          "Cache-Control": "no-store",
+          ...(retryAfter && { "Retry-After": String(retryAfter) }),
+        },
+      });
+    const blocked = checkLimit(request);
+    if (blocked) return reply(blocked);
     const key = request.headers.get("idempotency-key");
     if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(key || ""))
       return reply(fail(400, "Invalid checkout reference."));
@@ -124,7 +131,7 @@ export function createCheckout({
       return previous.signature === signature
         ? reply(await previous.result)
         : reply(fail(409, "Checkout reference already used."));
-    if (attempts.size >= 10000) return reply(fail(429, "Checkout is busy."));
+    if (attempts.size >= 10000) return reply(checkoutBusy());
     const entry = { signature, until: Infinity };
     attempts.set(key, entry);
     entry.result = submit(body, request).catch(() =>

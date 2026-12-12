@@ -49,6 +49,7 @@ export function CartProvider({ children }) {
     [open, setOpen] = useState(false);
   function add(p, size, quantity, direct = false) {
     const max = p.variants[size] || 0;
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > max) return false;
     const line = {
       slug: p.slug,
       title: p.title,
@@ -59,7 +60,6 @@ export function CartProvider({ children }) {
       max,
     };
     if (direct) {
-      if (quantity > max) return false;
       sessionValue("aurelian_direct", JSON.stringify([line]));
       return true;
     }

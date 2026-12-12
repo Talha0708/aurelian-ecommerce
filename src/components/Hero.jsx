@@ -5,7 +5,7 @@ import { useState } from "react";
 import Price from "./Price";
 const edits = [
   ["kids-party-dress", "পার্টি সেট", "৫ পিস"],
-  ["kids-koti-panjabi", "কোটি পাঞ্জাবি", "৪ পিস"],
+  ["kids-koti-panjabi", "কটি পাঞ্জাবি", "৪ পিস"],
 ];
 export default function Hero({ images, products }) {
   const [page, setPage] = useState(0);

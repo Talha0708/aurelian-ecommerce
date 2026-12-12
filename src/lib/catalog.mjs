@@ -1,6 +1,6 @@
 export const collections = {
   "kids-party-dress": "পার্টি সেট",
-  "kids-koti-panjabi": "কোটি পাঞ্জাবি সেট",
+  "kids-koti-panjabi": "কটি পাঞ্জাবি সেট",
   "exclusive-panjabi": "এক্সক্লুসিভ পাঞ্জাবি",
   "mens-panjabi": "পুরুষদের পাঞ্জাবি",
   watches: "ঘড়ি",

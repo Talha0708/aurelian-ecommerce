@@ -6,7 +6,7 @@ export default function Arrivals({ products }) {
   const [active, setActive] = useState("all");
   const options = [
     ["all", "সব"],
-    ["kids-koti-panjabi", "কোটি পাঞ্জাবি"],
+    ["kids-koti-panjabi", "কটি পাঞ্জাবি"],
     ["kids-party-dress", "পার্টি সেট"],
   ];
   return (

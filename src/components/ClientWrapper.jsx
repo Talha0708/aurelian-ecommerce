@@ -1,5 +1,6 @@
 "use client";
 import FardinSupport from "./FardinSupport";
+import CategoryNav from "./CategoryNav";
 import { Menu, Search, ShoppingBag } from "lucide-react";
 import { track } from "../lib/events";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -21,18 +22,9 @@ function Header() {
   const search = useRef(null),
     menu = useRef(null),
     bag = useRef(null),
-    departments = useRef(null),
     path = usePathname(),
     { lines, open, setOpen, change } = useCart();
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
-  useEffect(() => {
-    const nav = departments.current;
-    const active = nav.querySelector('[aria-current="page"]');
-    if (!active || nav.scrollWidth <= nav.clientWidth) return;
-    const chip = active.getBoundingClientRect(), bounds = nav.getBoundingClientRect();
-    if (chip.left < bounds.left + 16 || chip.right > bounds.right - 16)
-      nav.scrollLeft += chip.left - bounds.left - (nav.clientWidth - chip.width) / 2;
-  }, [path]);
   useEffect(() => {
     if (open && !bag.current.open) bag.current.showModal();
     else if (!open && bag.current.open) bag.current.close();
@@ -63,13 +55,7 @@ function Header() {
           </button>
         </nav>
       </header>
-      <nav className="department-nav" ref={departments} aria-label="কালেকশনসমূহ">
-        {Object.entries(collections).map(([id, label]) => (
-          <Link key={id} href={"/collections/" + id} aria-current={path === "/collections/" + id ? "page" : undefined}>
-            {label}
-          </Link>
-        ))}
-      </nav>
+      {path !== "/" && <CategoryNav />}
       <dialog className="search-sheet" ref={search} aria-label="পণ্য খুঁজুন">
         <button
           className="close"

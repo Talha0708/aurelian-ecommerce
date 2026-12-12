@@ -5,7 +5,8 @@ import { useRef } from "react";
 import { collections } from "../lib/catalog.mjs";
 import Price from "./Price";
 import Purchase from "./Purchase";
-export default function ProductCard({ product: p, heading: Heading = "h2" }) {
+import { Heart } from "lucide-react";
+export default function ProductCard({ product: p, heading: Heading = "h2", favourite, onFavourite, recent }) {
   const dialog = useRef(null);
   return (
     <article className="card">
@@ -20,6 +21,8 @@ export default function ProductCard({ product: p, heading: Heading = "h2" }) {
             />
           )}
         </Link>
+        {recent && <span className="royal-new">নতুন</span>}
+        {onFavourite && <button className="royal-heart" onClick={onFavourite} aria-pressed={favourite} aria-label={p.title+" পছন্দের তালিকায়"}><Heart size={19} aria-hidden="true" fill={favourite?"currentColor":"none"}/></button>}
         <button className="quick" onClick={() => dialog.current.showModal()}>
           সাইজ ও অর্ডার
         </button>

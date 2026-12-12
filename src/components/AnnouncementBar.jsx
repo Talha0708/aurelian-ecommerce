@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Gift } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 const bn = {
   "THE LITTLE ROYALS COLLECTION — NOW LIVE":
     "লিটল রয়্যালস কালেকশন এখন পাওয়া যাচ্ছে",
@@ -10,22 +11,30 @@ const bn = {
   "SIZES 1–9 YEARS | SHOP NOW": "১–৯ বছরের সাইজ থেকে বেছে নিন",
 };
 export default function AnnouncementBar({ headlines = [] }) {
-  const [index, select] = useState(0);
+  const viewport = useRef(null), group = useRef(null);
+  const [layout, setLayout] = useState({ copies: 2, width: 0 });
+  useEffect(() => {
+    if (!group.current || !viewport.current) return;
+    const measure = () => {
+      const width = group.current.getBoundingClientRect().width;
+      if (width > 0) setLayout({ width, copies: Math.ceil(viewport.current.clientWidth / width) + 1 });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport.current);
+    observer.observe(group.current);
+    return () => observer.disconnect();
+  }, [headlines.length]);
   return headlines.length ? (
-    <aside className="announcement">
-      <Link href="/collections/all?audience=kids">
-        {bn[headlines[index % headlines.length]] ||
-          headlines[index % headlines.length]}
+    <aside className="announcement" aria-label="ঘোষণা">
+      <Link href="/collections/all?audience=kids" className="announcement-window" ref={viewport}>
+        <span className="announcement-track" style={{ "--travel": -layout.width + "px", "--duration": layout.width / 42 + "s" }}>
+          {Array.from({length: layout.copies}, (_, copy) => (
+            <span className="announcement-group" key={copy} ref={copy === 0 ? group : undefined} aria-hidden={copy > 0 || undefined}>
+              {headlines.map((headline, i) => <span className="announcement-item" key={i}><Gift aria-hidden="true" size={17}/>{bn[headline] || headline}</span>)}
+            </span>
+          ))}
+        </span>
       </Link>
-      {headlines.length > 1 && (
-        <button
-          aria-label="Next announcement"
-          onClick={() => select((i) => (i + 1) % headlines.length)}
-        >
-          {" "}
-          ›
-        </button>
-      )}
     </aside>
   ) : null;
 }

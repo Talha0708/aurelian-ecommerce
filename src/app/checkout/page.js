@@ -3,7 +3,7 @@ import { shippingRates } from "../../lib/shipping.mjs";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { readLines, sessionValue, applyPrices } from "../../lib/cart.mjs";
-import { districtFor, districts } from "../../lib/address.mjs";
+import { citySuggestions, districtFor, districts } from "../../lib/address.mjs";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -45,6 +45,7 @@ function CheckoutForm({ mode }) {
       );
   }, [mode]);
   const selected = mode === "direct" ? (direct ?? emptyLines) : lines,
+    area = districtFor(district),
     shipping = shippingRates[zone],
     subtotal = selected.reduce((n, i) => n + i.price * i.quantity, 0);
   useEffect(() => {
@@ -159,7 +160,10 @@ function CheckoutForm({ mode }) {
       }
       if (!response.ok && data.field) {
         setInvalidField(data.field);
-        const control = form.elements.namedItem(data.field);
+        const control =
+          data.field === "zone"
+            ? form.querySelector('[name="zone"]:checked')
+            : form.elements.namedItem(data.field);
         if (control) control.focus();
         else
           form
@@ -217,12 +221,17 @@ function CheckoutForm({ mode }) {
         <form
           className="checkout-form"
           onSubmit={submit}
+          onInvalid={(event) => {
+            if (event.target.validity.valueMissing)
+              event.target.setCustomValidity("এই ঘরে তথ্য লিখুন।");
+          }}
+          onInput={(event) => event.target.setCustomValidity?.("")}
           onChange={() => setInvalidField("")}
         >
           <fieldset>
             <legend>আপনার তথ্য</legend>
             <label>
-              পুরো নাম
+              আপনার নাম
               <input
                 aria-invalid={invalidField === "name"}
                 aria-describedby={
@@ -231,7 +240,7 @@ function CheckoutForm({ mode }) {
                 name="name"
                 autoComplete="name"
                 required
-                minLength={2}
+                placeholder="যেমন: সুমন"
                 maxLength={100}
               />
             </label>
@@ -243,17 +252,11 @@ function CheckoutForm({ mode }) {
                   invalidField === "phone" ? "checkout-error" : undefined
                 }
                 name="phone"
-                onInput={(e) => {
-                  e.currentTarget.value = e.currentTarget.value.replace(
-                    /[০-৯]/g,
-                    (d) => String(d.charCodeAt(0) - 0x09e6),
-                  );
-                }}
                 type="tel"
                 autoComplete="tel"
                 required
                 maxLength={32}
-                placeholder="01XXXXXXXXX"
+                placeholder="যেমন: ০১৭১২৩৪৫৬৭৮"
               />
             </label>
           </fieldset>
@@ -269,13 +272,8 @@ function CheckoutForm({ mode }) {
                 name="district"
                 list="district-options"
                 value={district}
-                onChange={(e) => {
-                  setDistrict(e.target.value);
-                  const d = districtFor(e.target.value);
-                  if (d && d[0] !== "Dhaka") setZone("outside");
-                }}
+                onChange={(e) => setDistrict(e.target.value)}
                 required
-                minLength={2}
                 maxLength={80}
                 autoComplete="address-level1"
                 placeholder="যেমন: ঢাকা"
@@ -291,7 +289,6 @@ function CheckoutForm({ mode }) {
                 name="thana"
                 list="thana-options"
                 required
-                minLength={2}
                 maxLength={80}
                 autoComplete="address-level2"
                 placeholder="যেমন: ধানমন্ডি"
@@ -308,31 +305,33 @@ function CheckoutForm({ mode }) {
                 placeholder="বাড়ি, রাস্তা, মহল্লা বা গ্রাম"
                 autoComplete="street-address"
                 required
-                minLength={8}
                 maxLength={500}
               />
             </label>
-            <label>
-              ডেলিভারির এলাকা
-              <select
-                aria-invalid={invalidField === "zone"}
-                aria-describedby={
-                  invalidField === "zone" ? "checkout-error" : undefined
-                }
-                name="zone"
-                value={zone}
-                onChange={(e) => setZone(e.target.value)}
-              >
-                <option value="dhaka">
-                  ঢাকা শহরের ভেতরে · ৳
-                  {shippingRates.dhaka.toLocaleString("bn-BD")}
-                </option>
-                <option value="outside">
-                  ঢাকা শহরের বাইরে · ৳
-                  {shippingRates.outside.toLocaleString("bn-BD")}
-                </option>
-              </select>
-            </label>
+            <div
+              className="delivery-zones"
+              role="radiogroup"
+              aria-invalid={invalidField === "zone"}
+              aria-label="ডেলিভারির এলাকা"
+            >
+              <span>ডেলিভারির এলাকা</span>
+              {Object.entries(shippingRates).map(([id, fee]) => (
+                <label key={id}>
+                  <input
+                    type="radio"
+                    name="zone"
+                    value={id}
+                    checked={zone === id}
+                    aria-describedby={
+                      invalidField === "zone" ? "checkout-error" : undefined
+                    }
+                    onChange={() => setZone(id)}
+                  />
+                  {id === "dhaka" ? "ঢাকার ভিতরে" : "ঢাকার বাইরে"} ·{" "}
+                  {fee.toLocaleString("bn-BD")} টাকা
+                </label>
+              ))}
+            </div>
             <label>
               বিশেষ নির্দেশনা (ঐচ্ছিক)
               <textarea
@@ -341,6 +340,7 @@ function CheckoutForm({ mode }) {
                   invalidField === "note" ? "checkout-error" : undefined
                 }
                 name="note"
+                placeholder="যেমন: পৌঁছে ফোন করবেন"
                 maxLength={500}
               />
             </label>
@@ -353,7 +353,10 @@ function CheckoutForm({ mode }) {
             ))}
           </datalist>
           <datalist id="thana-options">
-            {districtFor(district)?.[2].map(([en, bn]) => (
+            {[
+              ...(area?.[2] || []),
+              ...(area?.[0] === "Dhaka" ? citySuggestions : []),
+            ].map(([en, bn]) => (
               <option key={en} value={bn}>
                 {en}
               </option>

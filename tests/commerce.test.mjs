@@ -43,7 +43,10 @@ test("expired sales and authoritative COD totals", () => {
     1700,
   );
   assert.equal(quote({ ...body, total: 1, price: 1 }, [p]).total, 1780);
-  assert.equal(quote({ ...body, zone: "outside" }, [p]).total, 1830);
+  assert.equal(
+    quote({ ...body, district: "Comilla", zone: "outside" }, [p]).total,
+    1830,
+  );
 });
 test("reject invalid contacts, variants, quantities and duplicate lines", () => {
   for (const override of [
@@ -357,9 +360,7 @@ test("all nine canonical ages, normalization, aggregated stock and authoritative
     /পর্যাপ্ত স্টক/,
   );
   for (const override of [
-    { district: "যশোর", thana: "সাভার", zone: "outside" },
     { district: "ঢাকা", thana: "সাভার", zone: "dhaka" },
-    { name: "11" },
     { name: " " },
     { zone: "invalid" },
   ])
@@ -377,6 +378,76 @@ test("empty or zero child variants never fall back to default stock", () => {
       false,
     );
 });
+test("free-text COD receipts preserve entered addresses and use the server's delivery fee", async () => {
+  for (const [district, thana, zone, review] of [
+    ["ঢাকা", "ডেমরা", "dhaka", false],
+    ["ডাকা", "ডেমড়া", "dhaka", true],
+    ["DHAKA", "dEmRa", "dhaka", false],
+    ["Daka", "Demora", "outside", true],
+    ["চট্টগ্রাম", "চকবাজার", "outside", true],
+    ["চিটাগাং", "New বাজার", "outside", true],
+    ["Chittagong", "রোড 7", "outside", true],
+    ["Chattogram", "Notun Para", "outside", true],
+    ["কুমিল্লা", "অচেনা পাড়া", "outside", true],
+    ["Comilla", "Purbo para", "outside", true],
+    ["Cumilla", "Bus stand-2", "outside", true],
+    ["Notun Jela", "Poschim Bazar", "dhaka", true],
+    ["যশোর", "সাভার", "outside", true],
+  ]) {
+    const { post, messages, events } = mockCheckout();
+    const customer = {
+      name: "এ",
+      district,
+      thana,
+      zone,
+      address: "৭/B",
+      note: "গেট ২, call me!",
+      phone: "+৮৮০ ১৭০০-০০০০০০",
+    };
+    const fee = zone === "dhaka" ? 80 : 130;
+    const result = await post({
+      ...customer,
+      shipping: 1,
+      expectedTotal: 1700 + fee,
+    });
+    assert.equal(result.status, 200, district);
+    const receipt = messages[0].form.get("text");
+    for (const s of [
+      customer.name,
+      district,
+      thana,
+      customer.address,
+      customer.note,
+      "01700000000",
+      "Delivery charge: BDT " + fee,
+    ])
+      assert.ok(receipt.includes(s));
+    assert.equal(receipt.includes("ঠিকানা যাচাই"), review);
+    assert.equal(events.length, 1);
+  }
+});
+
+test("invalid free-text structure and definite zone mismatches fail before delivery", async () => {
+  for (const [field, value] of [
+    ["name", " "],
+    ["phone", "০১২০০০০০০০০"],
+    ["address", ""],
+    ["district", " "],
+    ["thana", null],
+    ["district", "X".repeat(81)],
+    ["name", "A\nB"],
+    ["note", "a\u0000b"],
+    ["zone", "outside"],
+    ["zone", "free"],
+  ]) {
+    const { post, messages, events } = mockCheckout();
+    const res = await post({ [field]: value });
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).field, field);
+    assert.equal(messages.length + events.length, 0);
+  }
+});
+
 test("catalog outage blocks Telegram and analytics", async () => {
   const handler = createCheckout({
     checkLimit: () => null,

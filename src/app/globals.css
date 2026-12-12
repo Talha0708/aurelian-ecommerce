@@ -1546,6 +1546,10 @@ main:empty, .section[aria-busy="true"] { min-height: 100svh; }
 }
 
 .checkout-form [aria-invalid="true"] { outline: 2px solid #aa1b25; outline-offset: 1px; }
+.checkout-form .delivery-zones { display: flex; flex-wrap: wrap; gap: 6px 12px; grid-column: 1 / -1; }
+.delivery-zones > span { flex-basis: 100%; }
+.checkout-form .delivery-zones label { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; cursor: pointer; }
+.checkout-form .delivery-zones input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: #174634; }
 
 .mast svg, .mast .bag-badge { display: none; }
 .quantity-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; }

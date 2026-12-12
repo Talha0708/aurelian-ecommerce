@@ -1,5 +1,5 @@
 import { shippingRates } from "./shipping.mjs";
-import { districtFor, areaMatches, localPhone } from "./address.mjs";
+import { deliveryLocation, localPhone } from "./address.mjs";
 import { canonicalSize } from "./cart.mjs";
 function invalid(field, message) {
   throw Object.assign(new Error(message), { field });
@@ -15,37 +15,38 @@ export function quote(body, products) {
     lines,
     note = "",
   } = body || {};
-  if (
-    typeof name !== "string" ||
-    name.trim().length < 2 ||
-    name.length > 100 ||
-    !/\p{L}/u.test(name)
-  )
-    invalid("name", "পুরো নাম লিখুন।");
+  for (const [field, value, max, message] of [
+    ["name", name, 100, "আপনার নাম লিখুন।"],
+    ["district", district, 80, "জেলার নাম লিখুন।"],
+    ["thana", thana, 80, "থানা বা উপজেলার নাম লিখুন।"],
+    ["address", address, 500, "ডেলিভারির ঠিকানা লিখুন।"],
+    ["note", note, 500, "নির্দেশনা ৫০০ অক্ষরের মধ্যে লিখুন।"],
+  ]) {
+    if (
+      typeof value !== "string" ||
+      value.length > max ||
+      (field !== "note" && !/[\p{L}\p{N}]/u.test(value))
+    )
+      invalid(field, message);
+    const singleLine =
+      field === "address" || field === "note"
+        ? value.replace(/[\r\n\t]/g, "")
+        : value;
+    if (/[\p{Cc}\u202a-\u202e\u2066-\u2069\u2028\u2029]/u.test(singleLine))
+      invalid(field, message);
+  }
   const number = localPhone(phone);
   if (!number) invalid("phone", "সঠিক মোবাইল নম্বর লিখুন।");
-  const area = districtFor(district);
-  if (!area) invalid("district", "জেলার নাম নির্বাচন করুন।");
-  if (typeof thana !== "string" || !areaMatches(area, thana))
-    invalid("thana", "থানা বা উপজেলা নির্বাচন করুন।");
-  if (
-    typeof zone !== "string" ||
-    !Object.hasOwn(shippingRates, zone) ||
-    (zone === "dhaka" &&
-      (area[0] !== "Dhaka" ||
-        area[2].some((pair) =>
-          pair.some((s) => s.toLowerCase() === thana.trim().toLowerCase()),
-        )))
-  )
+  if (typeof zone !== "string" || !Object.hasOwn(shippingRates, zone))
     invalid("zone", "সঠিক ডেলিভারি এলাকা নির্বাচন করুন।");
-  if (
-    typeof address !== "string" ||
-    address.trim().length < 8 ||
-    address.length > 500
-  )
-    invalid("address", "সম্পূর্ণ ঠিকানা লিখুন।");
-  if (typeof note !== "string" || note.length > 500)
-    invalid("note", "নির্দেশনা ৫০০ অক্ষরের মধ্যে লিখুন।");
+  const location = deliveryLocation(district, thana);
+  if (location.zone && zone !== location.zone)
+    invalid(
+      "zone",
+      location.zone === "outside"
+        ? "এই ঠিকানার জন্য ‘ঢাকার বাইরে’ বেছে নিন।"
+        : "এই ঠিকানার জন্য ‘ঢাকার ভিতরে’ বেছে নিন।",
+    );
   if (!Array.isArray(lines) || !lines.length || lines.length > 30)
     invalid("lines", "ব্যাগের পণ্য যাচাই করুন।");
   const grouped = new Map();
@@ -89,6 +90,7 @@ export function quote(body, products) {
     district: district.trim(),
     thana: thana.trim(),
     zone,
+    reviewAddress: location.review,
     note,
     items,
     shipping,

@@ -33,7 +33,7 @@ try {
       await page.goto(url + path, { waitUntil: "domcontentloaded" });
       await page.locator("h1").first().waitFor();
       if (width <= 430) {
-        const nav = page.locator(".department-nav");
+        const nav = page.getByRole("navigation", { name: "কালেকশনসমূহ" });
         const chips = nav.locator("a");
         assert.equal(
           await nav.evaluate((n) => getComputedStyle(n).gap),

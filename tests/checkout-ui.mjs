@@ -174,11 +174,24 @@ try {
   await orderNow();
   await count(1);
   await fill("+880 1700-000000");
+  await p.locator('[name="district"]').fill("চট্টগ্রাম");
+  await submit();
+  await p.getByText("এই ঠিকানার জন্য ‘ঢাকার বাইরে’ বেছে নিন।").waitFor();
+  assert.equal(
+    await p.locator("[name=phone]").inputValue(),
+    "+880 1700-000000",
+  );
+  await p.locator('[name="zone"][value="outside"]').check();
+  await p.locator('[name="district"]').fill("Daka");
+  await p.locator('[name="thana"]').fill("Demora পাড়া ২");
+  await p.locator('[name="address"]').fill("৭/B");
   await submit();
   await p.getByText("অর্ডার নিশ্চিত হয়েছে").waitFor();
   assert.equal(requests.at(-1).lines.length, 1);
   assert.equal(requests.at(-1).lines[0].size, "4 Yrs");
-  assert.equal(requests.at(-1).expectedTotal, 1980);
+  assert.equal(requests.at(-1).expectedTotal, 2030);
+  assert.match(receipts.at(-1), /Thana \/ Upazila: Demora পাড়া ২/);
+  assert.match(receipts.at(-1), /ঠিকানা যাচাই/);
   assert.match(receipts.at(-1), /Quantity: 2/);
   await bag();
   await checkout();

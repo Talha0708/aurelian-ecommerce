@@ -20,6 +20,11 @@ export async function deliverOrder(
     "Thana / Upazila: " + order.thana,
     "Complete delivery address: " + order.address,
     "Delivery zone: " + order.zone,
+    ...(order.reviewAddress
+      ? [
+          "ঠিকানা যাচাই: পাঠানোর আগে গ্রাহকের সঙ্গে এলাকা ও ডেলিভারি চার্জ মিলিয়ে নিন।",
+        ]
+      : []),
     "",
     ...order.items.flatMap((i) => [
       i.title,
